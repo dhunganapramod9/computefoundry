@@ -1,0 +1,75 @@
+export type Box = {
+  id: string;
+  kind: string;
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  h: number;
+  kw: number;
+  usd: number;
+  gpus?: number;
+  heat_kw?: number;
+  rotation: number;
+  upstream: string[];
+  downstream: string[];
+};
+export type Scene = {
+  boxes: Box[];
+  floors: Box[];
+  edges: [string, string][];
+  cable_m: number;
+  reserve_start: number;
+};
+type Numbers = Record<string, number>;
+export type Design = {
+  id: string;
+  profile: string;
+  objectives: string[];
+  gpus: number;
+  halls: number;
+  racks: number;
+  peak_kw: number;
+  it_kw: number;
+  headroom_kw: number;
+  pue: number;
+  capex: number;
+  opex: number;
+  tco: number;
+  npc: number;
+  usd_gpu_hour: number;
+  average_kw: number;
+  annual_kwh: number;
+  gpu_m2: number;
+  electricity: number;
+  plant: Record<string, Numbers>;
+  thermal: Numbers;
+  network: Numbers;
+  space: Numbers;
+  costs: Numbers;
+  margins: Numbers;
+  price_sensitivity: Numbers;
+};
+export type Result = {
+  designs: Design[];
+  selected: string;
+  scene: Scene;
+  inputs: Record<string, string | number>;
+  hash: string;
+  status: string;
+  checked: number;
+  limits: Record<string, string[]>;
+  runtime_ms: number;
+  rejected: { profile: string; violations: string[] }[];
+  frontier: number[][];
+  impact?: {
+    affected: string[];
+    failure: string;
+    warning: string;
+    lost_gpus: number;
+    remaining_gpus: number;
+  };
+};
+export const num = (v: number) =>
+  v.toLocaleString("en-US", { maximumFractionDigits: 2 });
+export const money = (v: number) => "$" + num(v / 1e6) + "M";

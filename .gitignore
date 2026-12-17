@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.*cache/
+.hypothesis/
+node_modules/
+dist/
+*.egg-info/
+.env
+test-results/

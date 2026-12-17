@@ -1,0 +1,254 @@
+from math import ceil
+from time import perf_counter
+
+from .catalog import RACKS, SWITCH, UNITS, VERSION
+from .config import Config
+
+
+def bank(load: float, size: int, policy: str) -> dict:
+    n = ceil(load / size)
+    count = {"N": n, "N+1": n + 1, "2N": 2 * n}[policy]
+    return dict(
+        count=count,
+        active=n,
+        installed_kw=count * size,
+        usable_kw=n * size,
+        load_kw=load,
+        headroom_kw=n * size - load,
+    )
+
+
+def footprint(c: Config, halls: int, units: int) -> dict:
+    cols = max(1, min(4, c.width_m // 14, halls))
+    rows = ceil(halls / cols)
+    yard_cols = max(1, min(c.width_m, 108) // 6)
+    depth = rows * 28 + ceil(units / yard_cols) * 12
+    return dict(
+        columns=cols,
+        rows=rows,
+        yard_columns=yard_cols,
+        required_depth_m=depth,
+        required_width_m=max(14 * cols, min(units, yard_cols) * 6),
+        building_m2=halls * 392,
+        footprint_m2=halls * 392 + units * 72,
+    )
+
+
+def finance(
+    c: Config,
+    hardware: int,
+    network: float,
+    plant: dict,
+    area: int,
+    energy: float,
+    gpus: int,
+    peak: float,
+) -> dict:
+    parts = {
+        "compute": hardware,
+        "network": network,
+        "construction": area * c.build_usd_m2,
+        "land": c.width_m * c.depth_m * c.land_usd_m2,
+    }
+    parts.update({k: b["count"] * UNITS[k].usd for k, b in plant.items()})
+    parts["installation"] = (sum(parts.values()) - parts["land"]) * c.installation
+    parts["contingency"] = sum(parts.values()) * c.contingency
+    cap = sum(parts.values())
+    power = energy * c.usd_kwh
+    upkeep = cap * c.maintenance
+    annual = power + upkeep
+    tco = cap + annual * c.years
+    return dict(
+        costs=parts,
+        capex=cap,
+        electricity=power,
+        maintenance=upkeep,
+        opex=annual,
+        tco=tco,
+        npc=cap + annual * sum((1 + c.discount) ** -i for i in range(1, c.years + 1)),
+        usd_gpu=cap / gpus,
+        usd_mw=cap * 1000 / peak,
+        usd_gpu_hour=tco / (gpus * 8760 * c.utilization * c.years),
+        price_sensitivity={str(p): upkeep + power * p for p in (0.8, 1, 1.2)},
+    )
+
+
+def evaluate(c: Config, profile: str, n: int) -> dict:
+    if not 1 <= n <= 2048:
+        raise ValueError("Supported range 1–2048 racks")
+    r = RACKS[profile]
+    gpus = n * r.gpus
+    leaves = ceil(n / 32)
+    switches = leaves + 4
+    support = switches * SWITCH["kw"]
+    it = n * r.kw + support
+    peak = it * c.pue
+    avg = (
+        n * r.kw * (c.idle_fraction + (1 - c.idle_fraction) * c.utilization) + support
+    ) * c.pue
+    plant = {
+        k: bank(it if k in ("ups", "cooler") else peak, u.kw, c.redundancy)
+        for k, u in UNITS.items()
+    }
+    halls = ceil(n / 64)
+    space = footprint(c, halls, sum(b["count"] for b in plant.values()))
+    liquid = {"air": 0, "hybrid": 0.5, "direct_to_chip": 0.85}[c.cooling] * r.kw * n
+    thermal = dict(
+        heat_kw=it,
+        liquid_kw=liquid,
+        air_kw=it - liquid,
+        flow_kg_s=liquid / (4.186 * c.delta_c),
+        utilization=it / plant["cooler"]["usable_kw"],
+        cooling_and_aux_kw=it * (c.pue - 1 - c.distribution_loss),
+    )
+    costs = finance(
+        c,
+        n * r.usd,
+        switches * SWITCH["usd"],
+        plant,
+        space["building_m2"],
+        avg * 8760,
+        gpus,
+        peak,
+    )
+    margins = {
+        "grid_kw": c.grid_kw - peak,
+        "budget_usd": c.budget_usd - costs["capex"],
+        "cooling_limit_kw": c.cooling_limit_kw - it,
+        "rack_limit_kw": c.rack_limit_kw - r.kw,
+        "width_m": c.width_m - space["required_width_m"],
+        "usable_depth_m": c.depth_m * (1 - c.reserve) - space["required_depth_m"],
+        "target_gpus": gpus - c.target_gpus,
+    }
+    errors = [f"{k}: short by {-v:.6g}" for k, v in margins.items() if v < 0]
+    if c.cooling not in r.compatible:
+        errors.append(f"{profile} requires direct_to_chip")
+    return dict(
+        id=f"{profile}-{n}",
+        profile=profile,
+        racks=n,
+        halls=halls,
+        gpus=gpus,
+        servers=n * r.servers,
+        memory_gb=gpus * r.memory_gb_per_gpu,
+        gpu_m2=gpus / space["building_m2"],
+        it_kw=it,
+        peak_kw=peak,
+        average_kw=avg,
+        annual_kwh=avg * 8760,
+        pue=c.pue,
+        loss_kw=it * c.distribution_loss,
+        headroom_kw=margins["grid_kw"],
+        plant=plant,
+        thermal=thermal,
+        space=space,
+        network=dict(
+            leaves=leaves,
+            spines=4,
+            support_kw=support,
+            downlinks=n,
+            uplinks=leaves * 4,
+            aggregate_uplink_gbps=leaves * 4 * SWITCH["gbps"],
+            oversubscription=min(n, 32) / 4,
+        ),
+        margins=margins,
+        violations=errors,
+        **costs,
+    )
+
+
+def solve(c: Config, timeout: float | None = None) -> dict:
+    start = perf_counter()
+    candidates: list[dict] = []
+    rejected = []
+    limits = {}
+    checked = 0
+    for key, r in RACKS.items():
+        if c.hardware not in ("auto", key):
+            continue
+        low = ceil(c.target_gpus / r.gpus)
+        if low > 2048:
+            rejected.append(
+                dict(
+                    profile=key,
+                    violations=[f"Network supports at most {2048 * r.gpus} GPUs"],
+                )
+            )
+            continue
+        for n in range(low, 2049):
+            if timeout is not None and perf_counter() - start > timeout:
+                return dict(status="TIMEOUT", checked=checked, designs=[])
+            d = evaluate(c, key, n)
+            checked += 1
+            if d["violations"]:
+                if n == low:
+                    rejected.append(dict(profile=key, violations=d["violations"]))
+                limits[key] = d["violations"]
+                break
+            candidates.append(d)
+        else:
+            limits[key] = ["Network port limit"]
+    # In descending capacity order only the cheapest prior capex at each
+    # power level can dominate. Both metrics grow within each profile.
+    frontier: list[dict] = []
+    best: dict[str, dict] = {}
+    for d in sorted(
+        candidates, key=lambda x: (-x["gpus"], x["capex"], x["annual_kwh"])
+    ):
+        if not any(
+            b["capex"] <= d["capex"] and b["annual_kwh"] <= d["annual_kwh"]
+            for b in best.values()
+        ):
+            frontier.append(d)
+        best[d["profile"]] = d
+    selected: dict[str, dict] = {}
+    if frontier:
+        for label, metric in [
+            ("Minimum CAPEX", "capex"),
+            ("Minimum energy", "annual_kwh"),
+            ("Minimum OPEX", "opex"),
+            ("Maximum compute", "gpus"),
+            ("Smallest footprint", "footprint_m2"),
+        ]:
+
+            def score(x: dict, metric: str = metric) -> float:
+                if metric == "gpus":
+                    return -x["gpus"]
+                if metric == "footprint_m2":
+                    return x["space"][metric]
+                return x[metric]
+
+            # Footprint is a separate objective outside the plotted frontier.
+            win = min(candidates, key=score)
+            selected.setdefault(win["id"], dict(**win, objectives=[]))[
+                "objectives"
+            ].append(label)
+        for key in best:
+            top = max(
+                (d for d in candidates if d["profile"] == key), key=lambda d: d["gpus"]
+            )
+            selected.setdefault(top["id"], dict(**top, objectives=[]))[
+                "objectives"
+            ].append(f"{key} ceiling")
+        for d in selected.values():
+            if (
+                d["peak_kw"] > c.grid_kw
+                or sum(d["costs"].values()) > c.budget_usd
+                or d["gpus"] < c.target_gpus
+                or min(d["margins"].values()) < 0
+            ):
+                raise ArithmeticError("Invalid candidate")
+    return dict(
+        status="OPTIMAL" if selected else "INFEASIBLE",
+        model=VERSION,
+        hash=c.digest(),
+        inputs=c.model_dump(),
+        checked=checked,
+        algorithm="exact homogeneous enumeration",
+        gap=0 if selected else None,
+        seed=None,
+        rejected=rejected,
+        limits=limits,
+        designs=list(selected.values()),
+        frontier=[[d["gpus"], d["capex"], d["electricity"]] for d in frontier],
+    )

@@ -1,0 +1,6 @@
+# Research notes • 2026-12-17
+
+- [NVIDIA GB200 NVL72](https://www.nvidia.com/en-us/data-center/gb200-nvl72/) describes a liquid-cooled integrated 72-GPU rack. [H100](https://www.nvidia.com/en-us/data-center/h100/) lists configurable SXM TDP up to 700 W. Neither establishes all-in facility consumption or installed cost. Reference records stay outside the optimizer.
+- [OCP facilities](https://www.opencompute.org/projects/data-center-facility) covers modular facilities and cooling. [DOE design guide](https://www.energy.gov/femp/best-practices-guide-energy-efficient-data-center-design) provides design context. We screen capacity with a whole-facility PUE boundary.
+- [NetBox](https://netboxlabs.com/oss/netbox/) inventories networks. [OpenModelica](https://openmodelica.org/) simulates physical systems. Our focus is reproducible pre-construction decisions across constraints. Neither is bundled.
+- [OR-Tools CP-SAT](https://developers.google.com/optimization/cp/cp_solver) (Apache-2.0) separates UNKNOWN from proven infeasibility. Our finite exact search avoids solver dependencies until we allow heterogeneous placements. NetworkX (BSD-3-Clause) supports graph traversal, Three.js (MIT) supports instancing, fpdf2 (LGPL-3.0 family) is an external dependency for reports. Audit transitive dependencies before redistribution.

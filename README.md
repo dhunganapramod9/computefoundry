@@ -1,0 +1,69 @@
+# ComputeFoundry
+
+Design the infrastructure behind intelligence.
+
+ComputeFoundry screens AI data center concepts against power, budget, land, cooling and minimum GPU requirements. Explore full-rack alternatives, inspect an interactive 3D layout, simulate outages and reproduce the study from YAML.
+
+**Preliminary engineering only.** The solver uses synthetic hardware and pricing. Obtain qualified engineering review, site surveys, utility commitments and vendor data before making construction or procurement decisions.
+
+![Atlas campus in the engineering workspace](docs/studio.png)
+
+## Start locally
+
+Use Python 3.12, [uv](https://docs.astral.sh/uv/), Node 24 with npm and a WebGL 2 browser. From the repository root run
+
+```sh
+uv sync --locked --extra web
+npm --prefix web ci
+npm --prefix web run build
+.venv/bin/uvicorn foundry.api:app --host 127.0.0.1 --port 8000
+```
+
+Open http://127.0.0.1:8000. Alternatively use `docker compose up --build`. For live UI development start the API and run `npm --prefix web run dev` in another terminal.
+
+## Try the campus
+
+1. The workspace opens the 100 MW Atlas example. Select **Compare**. The minimum-cost modular design has 20,032 GPUs and 37.58625 MW peak. The lower-energy integrated design has 20,016 GPUs and 35.469375 MW peak.
+2. Open **Maximum compute** and choose **Simulate → leaf-01**. The 32 disconnected racks remove 2,304 of 56,376 GPUs. Clear the outage. A transformer outage should instead consume one spare.
+3. Choose a rack in the inspector or click one in the scene, then focus. Use Site to see reserve land. Drag to orbit, right drag to pan, scroll to zoom. Inspect graph links via Dependencies.
+4. Set grid capacity to 100 kW and validate to see shortfalls. Restore 100000 and optimize. Save uses browser storage keyed by name. Export baseline JSON for full precision and YAML for re-running. The PDF is a summary.
+
+## CLI and Python
+
+The core installs without React or FastAPI using `pip install .`. With the web environment activated via `source .venv/bin/activate` run
+
+```sh
+foundry init
+foundry schema > schema.json
+foundry validate examples/campus.yaml
+foundry calculate examples/campus.yaml
+foundry optimize examples/campus.yaml > designs.json
+foundry simulate examples/campus.yaml --design integrated-783 --failure leaf-01
+foundry compare examples/cluster.yaml examples/enterprise.yaml
+foundry export examples/campus.yaml --format glb -o campus.glb
+foundry report examples/campus.yaml -o campus.pdf
+```
+
+Commands default to the least capital cost. Use `--design` with simulate, export or report. Supported exports are json, csv, yaml, pdf and glb. Compare accepts YAML configurations or JSON objects and prints changed top-level fields. Exit codes are 0 for success, 1 for input or I/O error, 2 for infeasible or invalid CLI syntax.
+
+```python
+from pathlib import Path
+from foundry import parse, solve, layout, simulate
+
+config = parse(Path("examples/campus.yaml").read_text())
+study = solve(config)
+if study["designs"]:
+    design = study["designs"][0]
+    scene = layout(config, design)
+    print(simulate(config, design, scene, "grid-half"))
+```
+
+## HTTP API
+
+Browse FastAPI's interactive schema at `/docs`. GET `/api/library` returns examples and catalog. POST `/api/run` accepts JSON with `yaml` text and optional `design` and `failure` strings. Results include model inputs, hash, design alternatives, frontier triples (GPUs, USD, annual electricity USD), limits and selected scene. An infeasible study has an empty design list. Invalid requests return 422. POST `/api/export/{format}` with the same configuration and design downloads baseline bytes. No authentication. Keep the service on localhost.
+
+## Technical notes
+
+[Methodology](docs/engineering-assumptions.md) · [Scope](docs/model-limitations.md) · [Research](docs/research.md) · [Architecture](docs/architecture.md) · [Roadmap](docs/roadmap.md) · [Contributing](CONTRIBUTING.md) · [Verification](PROGRESS.md)
+
+License pending owner decision. No open-source license has been applied.
