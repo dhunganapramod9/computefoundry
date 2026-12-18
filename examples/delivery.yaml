@@ -1,0 +1,56 @@
+version: "1.0"
+name: Delivery study
+hardware: catalog
+cooling: air
+grid_kw: 3.5 MW
+target_gpus: 256
+servers_per_rack: 4
+rack_prices_usd:
+  dgx-h100@2026-10-17: 1000000
+budget_usd: 3000000000 USD
+width_m: 360
+depth_m: 450
+redundancy: N+1
+pue: 1.25
+# EIA Table 2.10, Texas 2025 industrial average. Replace with site tariff.
+usd_kwh: 0.0635
+# Avoid overlapping allowances already covered by the benchmark.
+build_usd_m2: 0
+installation: 0
+contingency: 0
+support:
+  basis: us-ai-2026
+  power_factor: 0.95
+  chiller_fraction: 0.8
+  switch_usd: 30000
+  other_it_kw: 50
+  other_usd: 2000000
+  price_note: Illustrative loaded racks, switches and owner allowance. Replace with quotes. Extra IT load is a scenario.
+fabric: eight_rail
+# Illustrative IT feeder. Impedances are per phase.
+feeder:
+  line_kv: 12.47
+  power_factor: 0.95
+  min_pu: 0.95
+  branches:
+    - {bus: main, parent: source, r_ohm: 0.18, x_ohm: 0.22, ampacity_a: 130, load_share: 0}
+    - {bus: east, parent: main, r_ohm: 0.12, x_ohm: 0.09, ampacity_a: 80, load_share: 0.6}
+    - {bus: west, parent: main, r_ohm: 0.15, x_ohm: 0.11, ampacity_a: 70, load_share: 0.4}
+# Calendar days. Replace all durations with project-specific estimates.
+plan:
+  start: "2027-01-04"
+  deadline: "2027-09-30"
+  tasks:
+    Design: {days: 15}
+    Permits: {days: 25, after: [Design]}
+    Utility connection: {days: 165, after: [Permits]}
+    Transformer delivery: {days: 150, after: [Design]}
+    UPS delivery: {days: 90, after: [Design]}
+    Cooling delivery: {days: 100, after: [Design]}
+    Civil works: {days: 30, after: [Permits]}
+    Shell: {days: 15, after: [Civil works], quantity: halls, per_day: 1}
+    Electrical: {days: 20, after: [Shell, Transformer delivery, UPS delivery], quantity: transformers, per_day: 1}
+    Mechanical: {days: 14, after: [Shell, Cooling delivery], quantity: coolers, per_day: 1}
+    Fabric: {days: 4, after: [Shell], quantity: switches, per_day: 4}
+    Rack install: {days: 2, after: [Mechanical, Electrical, Fabric], quantity: racks, per_day: 3}
+    Integrated tests: {days: 21, after: [Utility connection, Rack install]}

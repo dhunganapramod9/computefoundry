@@ -37,6 +37,9 @@ def export(c: Config, result: dict, d: dict, scene: dict, fmt: str) -> bytes:
         for key, value in data.items():
             if isinstance(value, dict):
                 yield from flatten(value, prefix + key + ".")
+            elif isinstance(value, list) and value and isinstance(value[0], dict):
+                for i, row in enumerate(value):
+                    yield from flatten(row, f"{prefix}{key}.{i}.")
             else:
                 yield prefix + key, value
 
@@ -80,7 +83,7 @@ def export(c: Config, result: dict, d: dict, scene: dict, fmt: str) -> bytes:
     pdf.multi_cell(
         0,
         6,
-        "PRELIMINARY | Check support_basis and cost assumptions. Qualified review required.\nPeak = IT x PUE. Constant PUE, pooled reserves, fixed layout. No CFD, electrical protection study or schedule. See docs/engineering-assumptions.md.\nSource: ComputeFoundry catalog "
+        "PRELIMINARY | Check support_basis and cost assumptions. Qualified review required.\nPeak = IT x PUE. Constant PUE, pooled reserves, fixed layout. No CFD, electrical protection study or resource leveling. See docs/engineering-assumptions.md.\nSource: ComputeFoundry catalog "
         + result["model"],
         new_x="LMARGIN",
     )

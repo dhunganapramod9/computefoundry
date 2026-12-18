@@ -5,6 +5,9 @@ from time import perf_counter
 from .catalog import RACKS, SWITCH, UNITS, VERSION, rack_for
 from .config import Config
 from .equipment import SERVERS
+from .fabric import network
+from .powerflow import load_flow
+from .schedule import schedule
 from .support import SWITCH_KW, cost_range
 
 
@@ -91,8 +94,11 @@ def evaluate(c: Config, profile: str, n: int) -> dict:
         raise ValueError("Supported range 1–2048 racks")
     r = rack_for(c, profile)
     gpus = n * r.gpus
-    leaves = ceil(n / 32)
-    switches = leaves + 4
+    rails = c.fabric == "eight_rail"
+    net = network(rails, n, r.servers)
+    if net["spine_ports_used"] > 64:
+        raise ValueError("Network exceeds 64 spine ports")
+    switches = net["leaves"] + net["spines"]
     switch_kw = SWITCH_KW if c.support else SWITCH["kw"]
     switch_usd = c.support.switch_usd if c.support else SWITCH["usd"]
     extra = c.support.other_it_kw if c.support else 0
@@ -114,7 +120,7 @@ def evaluate(c: Config, profile: str, n: int) -> dict:
         k: bank(it if k in ("ups", "cooler") else peak, rating, c.redundancy)
         for k, rating in ratings.items()
     }
-    halls = ceil(n / 64)
+    halls = ceil(n / 64) + int(rails)
     space = footprint(c, halls, sum(b["count"] for b in plant.values()))
     liquid = {"air": 0, "hybrid": 0.5, "direct_to_chip": 0.85}[c.cooling] * r.kw * n
     thermal = dict(
@@ -153,10 +159,28 @@ def evaluate(c: Config, profile: str, n: int) -> dict:
             usable_depth_mm=1000 - server.depth_mm,
             usable_width_mm=500 - server.width_mm,
         )
+    timeline = None
+    if c.plan:
+        quantities = {
+            "racks": n,
+            "halls": halls,
+            "switches": switches,
+            "ups": plant["ups"]["count"],
+        }
+        quantities.update(
+            {k + "s": plant[k]["count"] for k in ("transformer", "generator", "cooler")}
+        )
+        timeline = schedule(c.plan, quantities)
+        margins["deadline_days"] = timeline["slack_days"]
     errors = [f"{k}: short by {-v:.6g}" for k, v in margins.items() if v < 0]
     if c.cooling not in r.compatible:
         errors.append(f"{profile} requires {r.compatible[0]}")
+    flow = load_flow(c.feeder, it, it * c.distribution_loss) if c.feeder else None
+    if flow and flow["converged"]:
+        errors.extend(flow["violations"])
     return dict(
+        power_flow=flow,
+        schedule=timeline,
         id=f"{profile}-{n}",
         profile=profile,
         rack_kw=r.kw,
@@ -192,16 +216,11 @@ def evaluate(c: Config, profile: str, n: int) -> dict:
         thermal=thermal,
         space=space,
         network=dict(
-            leaves=leaves,
-            spines=4,
+            **net,
             support_kw=support,
             switch_kw=switch_kw,
             switch_usd=switch_usd,
             total_switch_kw=switch_kw * switches,
-            downlinks=n,
-            uplinks=leaves * 4,
-            aggregate_uplink_gbps=leaves * 4 * SWITCH["gbps"],
-            oversubscription=min(n, 32) / 4,
         ),
         margins=margins,
         violations=errors,
@@ -225,15 +244,16 @@ def solve(c: Config, timeout: float | None = None) -> dict:
     for key in keys:
         r = rack_for(c, key)
         low = ceil(c.target_gpus / r.gpus)
-        if low > 2048:
+        maximum = 256 // r.servers if c.fabric == "eight_rail" else 2048
+        if low > maximum:
             rejected.append(
                 dict(
                     profile=key,
-                    violations=[f"Network supports at most {2048 * r.gpus} GPUs"],
+                    violations=[f"Network supports at most {maximum * r.gpus} GPUs"],
                 )
             )
             continue
-        for n in range(low, 2049):
+        for n in range(low, maximum + 1):
             if timeout is not None and perf_counter() - start > timeout:
                 return dict(status="TIMEOUT", checked=checked, designs=[])
             d = evaluate(c, key, n)
@@ -243,6 +263,26 @@ def solve(c: Config, timeout: float | None = None) -> dict:
                     rejected.append(dict(profile=key, violations=d["violations"]))
                 limits[key] = d["violations"]
                 break
+            if d["power_flow"] and not d["power_flow"]["converged"]:
+                rejected.append(
+                    dict(
+                        profile=key,
+                        violations=[
+                            f"Feeder did not converge at {n} racks. Feasibility unresolved."
+                        ],
+                    )
+                )
+                return dict(
+                    status="UNKNOWN",
+                    hash=c.digest(),
+                    inputs=c.model_dump(),
+                    checked=checked,
+                    designs=[],
+                    rejected=rejected,
+                    limits=limits,
+                    frontier=[],
+                    gap=None,
+                )
             candidates.append(d)
         else:
             limits[key] = ["Network port limit"]

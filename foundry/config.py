@@ -8,6 +8,8 @@ import yaml
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, WithJsonSchema
 
 from .equipment import SERVERS
+from .powerflow import Feeder
+from .schedule import Plan
 from .support import Support
 
 
@@ -89,9 +91,20 @@ class Config(BaseModel):
     servers_per_rack: int = Field(default=4, ge=1, le=42)
     min_gpu_memory_gb: int = Field(default=0, ge=0, le=100000)
 
+    feeder: Feeder | None = None
+    plan: Plan | None = None
+    fabric: Literal["single", "eight_rail"] = "single"
     support: Support | None = None
 
     def model_post_init(self, context: object) -> None:
+        if self.fabric == "eight_rail" and (
+            not self.support
+            or self.rack_prices_usd.keys()
+            - {"dgx-h100@2026-10-17", "dgx-h200@2026-10-17"}
+        ):
+            raise ValueError(
+                "Eight rails require US support and H100 or H200 catalog racks"
+            )
         if self.support:
             if self.hardware != "catalog" or self.cooling != "air":
                 raise ValueError(
@@ -117,6 +130,14 @@ class Config(BaseModel):
 
     def digest(self) -> str:
         data = self.model_dump()
+        if not self.feeder:
+            data.pop("feeder")
+        if not self.plan:
+            data.pop("plan")
+        else:
+            data["plan"]["tasks"] = dict(sorted(data["plan"]["tasks"].items()))
+        if self.fabric == "single":
+            data.pop("fabric")
         if not self.support:
             data.pop("support")
         if self.hardware == "catalog":

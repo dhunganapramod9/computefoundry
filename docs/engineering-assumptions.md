@@ -1,4 +1,6 @@
-# Engineering assumptions · model 0.3.0
+# Engineering assumptions · model 0.4.0
+
+See [delivery](delivery.md) for optional feeder, eight-rail and schedule constraints. The eight-rail model is bounded by 256 servers and adds one network hall.
 
 The version "1.0" YAML schema uses canonical units in field names. Power accepts numeric kW or strings such as "1 MW", "500 kW" and "100 W". Budget accepts numeric USD or "100000 USD". Dimensions use whole metres. Rates are fractions. Unknown fields, aliases, duplicate keys and invalid dimensions fail. Runtime validation also checks converted bounds and PUE overhead. SHA-256 covers normalized JSON in declared field order, including defaults. Match both hash and model version when comparing studies. Inputs are treated as supplied assumptions.
 

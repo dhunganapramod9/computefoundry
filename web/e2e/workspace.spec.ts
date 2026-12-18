@@ -117,3 +117,34 @@ test("benchmark costs and reconciliation", async ({ page }) => {
   await expect(page.getByText("Eaton Power Xpert 9395P")).toBeVisible();
   expect(errors).toEqual([]);
 });
+test("delivery constraints and fabric degradation", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1060 });
+  await page.goto("/");
+  const click = async (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await expect(page.locator(".design")).toHaveCount(4);
+  await click("Projects");
+  await click("delivery");
+  await expect(page.locator(".active")).toContainText("dgx-h100");
+  await click("Simulate");
+  await click("Run failure");
+  await expect(page.locator(".warning")).toContainText("32 servers lose one");
+  await click("Clear");
+  await click("Engineering");
+  const panel = page.getByRole("dialog");
+  await expect(panel).toContainText("Ready 2027-08-18");
+  await expect(panel).toContainText("0.350 of");
+  await page.screenshot({ path: "test-results/delivery.png" });
+  await page
+    .getByLabel("Activity", { exact: true })
+    .selectOption("Utility connection");
+  await page.getByLabel("Fixed days").fill("180");
+  await click("Re-optimize");
+  await expect(panel).toContainText("Ready 2027-09-02");
+  await page
+    .getByLabel("Activity", { exact: true })
+    .selectOption("Utility connection");
+  await page.getByLabel("Fixed days").fill("209");
+  await click("Re-optimize");
+  await expect(panel).toContainText("deadline_days: short by 1");
+});

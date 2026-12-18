@@ -6,6 +6,7 @@ the reference calculation should detect unintended changes to the production mod
 
 import json
 from collections import Counter
+from datetime import date
 from decimal import ROUND_CEILING, Decimal
 from pathlib import Path
 
@@ -60,9 +61,73 @@ def reconcile(study: dict) -> dict:
     check("rack space excess", max(0, units * cfg["servers_per_rack"] - 42), 0)
     check("memory shortfall", max(0, cfg["min_gpu_memory_gb"] - memory // 8), 0)
     check("GPU shortfall", max(0, cfg["target_gpus"] - count * 8), 0)
-    check("leaf switches", amounts["leaf"], (racks + 31) // 32)
-    check("spine switches", amounts["spine"], 4)
+    rails = cfg.get("fabric") == "eight_rail"
+    check(
+        "leaf switches",
+        amounts["leaf"],
+        8 * ((count + 31) // 32) if rails else (racks + 31) // 32,
+    )
+    check("spine switches", amounts["spine"], 32 if rails else 4)
+    if rails:
+        ports: Counter[str] = Counter()
+        for cable in study["scene"]["cables"]:
+            for end in ("source", "target"):
+                ports[cable[end]] += cable["links"]
+        for box in boxes:
+            used = ports[box["id"]]
+            if box["kind"] == "rack":
+                check(box["id"] + " NIC links", used, 8 * cfg["servers_per_rack"])
+            if box["kind"] == "spine":
+                check(box["id"] + " links", used, amounts["leaf"])
+            if box["kind"] == "leaf":
+                check(box["id"] + " excess ports", max(0, used - 64), 0)
+    if cfg.get("feeder"):
+        flow = d["power_flow"]
+        losses = sum(dec(b["loss_kw"]) for b in flow["buses"])
+        check(
+            "source balance kW", flow["source_kw"], dec(d["it_kw"]) + losses, "0.0001"
+        )
+        check("loss excess kW", max(0, losses - dec(d["loss_kw"])), 0, "0.000001")
     switches = amounts["leaf"] + amounts["spine"]
+    if plan := cfg.get("plan"):
+        quantities = {
+            "halls": len(study["scene"]["floors"]),
+            "racks": racks,
+            "switches": switches,
+            "ups": amounts["ups"],
+        }
+        quantities.update(
+            {k + "s": amounts[k] for k in ("transformer", "generator", "cooler")}
+        )
+        # Relax predecessor bounds from zero, independent of task or export order.
+        tasks = plan["tasks"]
+        finishes = dict.fromkeys(tasks, 0)
+        for _ in range(len(tasks)):
+            for name, t in tasks.items():
+                rate = t["per_day"]
+                extra = (quantities[t["quantity"]] + rate - 1) // rate if rate else 0
+                finishes[name] = (
+                    max((finishes[p] for p in t["after"]), default=0)
+                    + t["days"]
+                    + extra
+                )
+        start = date.fromisoformat(plan["start"])
+        ready = max(finishes.values())
+        timeline = d["schedule"]
+        check("project days", timeline["days"], ready)
+        check(
+            "ready date offset",
+            (date.fromisoformat(timeline["ready"]) - start).days,
+            ready,
+        )
+        check(
+            "deadline slack",
+            timeline["slack_days"],
+            (date.fromisoformat(plan["deadline"]) - start).days - ready,
+        )
+        exported = {t["task"]: t for t in timeline["tasks"]}
+        for name, finish in finishes.items():
+            check(name + " finish", exported[name]["finish_day"], finish)
     servers = count * watts
     fixed = switches * 1716 + dec(support["other_it_kw"]) * 1000
     it = servers + fixed

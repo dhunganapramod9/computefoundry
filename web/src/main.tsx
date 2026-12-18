@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { parse, stringify } from "yaml";
 import {
+  Workflow,
   Boxes,
   Download,
   Save,
@@ -23,6 +24,7 @@ import {
 } from "lucide-react";
 import { Design, Result, num, money } from "./model";
 import { Equipment, Catalog } from "./Equipment";
+import { Engineering } from "./Engineering";
 import Viewport from "./Viewport";
 import "./style.css";
 
@@ -325,13 +327,16 @@ function App() {
   function field(key: string, label: string, options?: string[]) {
     const update = (v: string) =>
       W(
-        stringify({
-          ...input,
-          ...(key === "hardware" && v !== "catalog"
-            ? { rack_prices_usd: {}, servers_per_rack: 4 }
-            : {}),
-          [key]: options || key === "name" ? v : v === "" ? "" : Number(v),
-        }),
+        stringify(
+          {
+            ...input,
+            ...(key === "hardware" && v !== "catalog"
+              ? { rack_prices_usd: {}, servers_per_rack: 4 }
+              : {}),
+            [key]: options || key === "name" ? v : v === "" ? "" : Number(v),
+          },
+          { version: "1.1" },
+        ),
       );
     return (
       <label key={key}>
@@ -392,14 +397,17 @@ function App() {
                 value={String(support[key] ?? "")}
                 onChange={(e) =>
                   W(
-                    stringify({
-                      ...input,
-                      support: {
-                        ...support,
-                        [key]:
-                          e.target.value === "" ? "" : Number(e.target.value),
+                    stringify(
+                      {
+                        ...input,
+                        support: {
+                          ...support,
+                          [key]:
+                            e.target.value === "" ? "" : Number(e.target.value),
+                        },
                       },
-                    }),
+                      { version: "1.1" },
+                    ),
                   )
                 }
               />
@@ -417,6 +425,7 @@ function App() {
     ["Configuration", FileCode],
     ["Catalog", Database],
     ["Financial", ChartColumn],
+    ["Engineering", Workflow],
     ["Dependencies", Network],
     ["Documentation", BookOpen],
   ] as const;
@@ -483,7 +492,8 @@ function App() {
             <button
               key={k}
               disabled={
-                ["Financial", "Dependencies"].includes(k) && (!d || dirty)
+                ["Financial", "Dependencies", "Engineering"].includes(k) &&
+                (!d || dirty)
               }
               title={k}
               onClick={() => M(k)}
@@ -752,6 +762,16 @@ function App() {
                 <h3>Annual OPEX · electricity price multiplier</h3>
                 <Rows data={d.price_sensitivity} />
               </>
+            )}
+            {modal === "Engineering" && d && r && (
+              <Engineering
+                key={r.hash}
+                d={d}
+                input={r.inputs}
+                apply={(yaml) =>
+                  run(yaml, undefined, undefined, undefined, "Engineering")
+                }
+              />
             )}
             {modal === "Dependencies" && r && (
               <>

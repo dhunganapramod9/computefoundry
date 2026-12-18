@@ -21,6 +21,14 @@ npm --prefix web run build
 
 Open http://127.0.0.1:8000. Alternatively use `docker compose up --build`. For live UI development start the API and run `npm --prefix web run dev` in another terminal.
 
+## Check a commissioning date
+
+Open **Projects → delivery**, then **Engineering** in the left toolbar. Inspect feeder voltages and loading, change activity durations and re-optimize. Select **Maximum compute** and **Validate** to see why a 130 A feeder limits the example to 59 racks. Simulate **leaf-01** to see the impact of losing one of eight network links per affected server.
+
+[Reproduce the delivery study](docs/delivery.md) with the 33-bus cross-check, network tests and scheduling assumptions.
+
+![Feeder loading and construction critical path](docs/delivery.png)
+
 ## Audit the US example
 
 Open **Projects → texas** for a 60 MW IT example with manufacturer ratings, a published US construction range and editable assumptions. See the [engineering checks and cost evidence](docs/validation.md) for measured discrepancies, the cost breakdown and reproduction commands. The simplified network underestimates the published 127-node reference by 9.22% without extra IT allowances.

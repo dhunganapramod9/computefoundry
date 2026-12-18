@@ -23,6 +23,33 @@ export type Scene = {
 };
 type Numbers = Record<string, number>;
 export type Design = {
+  power_flow: null | {
+    iterations: number;
+    loss_kw: number;
+    loss_budget_kw: number;
+    buses: {
+      bus: string;
+      parent: string;
+      voltage_pu: number;
+      current_a: number;
+      loading_pct: number;
+      loss_kw: number;
+    }[];
+  };
+  schedule: null | {
+    days: number;
+    ready: string;
+    slack_days: number;
+    tasks: {
+      task: string;
+      start: string;
+      finish: string;
+      days: number;
+      start_day: number;
+      float_days: number;
+      critical: boolean;
+    }[];
+  };
   support_basis: string;
   warnings: string[];
   other_it_kw: number;

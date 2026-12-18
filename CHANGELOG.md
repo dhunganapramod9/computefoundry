@@ -1,3 +1,9 @@
+# Unreleased · 0.4.0
+
+- Screen peak IT feeders for voltage, current and losses. Cross-check against a separate Newton solve on the 33-bus case.
+- Count eight-rail Ethernet links, switch capacity and switch power. Distinguish degraded links from disconnected racks.
+- Calculate critical paths and deadline slack from installed quantities. Add a delivery study and interactive Engineering panel.
+
 # Unreleased · 0.3.0
 
 - Add optional US reference equipment, scoped construction scenarios and a Texas example.
