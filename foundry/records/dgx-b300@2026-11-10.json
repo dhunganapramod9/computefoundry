@@ -1,0 +1,19 @@
+{
+  "spec": {
+    "model": "B300",
+    "gpus": 8,
+    "memory_gb": 2304,
+    "system_max_w": 15000,
+    "rack_u": 10,
+    "height_mm": 442.0,
+    "width_mm": 482.6,
+    "depth_mm": 904.2
+  },
+  "published": "2026-11-10",
+  "retrieved": "2026-12-18",
+  "html_sha256": "ded16e6ea72f837b1c65a91c6ffdab5e314eaec68535524f57ff98eef87fdcae",
+  "pdf_sha256": "c130b1dd9bb5044194be3f2db84c1faa888ffbaff118becb374eee9bb096b727",
+  "hardware_page": 14,
+  "mechanical_page": 13,
+  "power_page": 16
+}

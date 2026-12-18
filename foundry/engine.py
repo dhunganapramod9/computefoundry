@@ -1,8 +1,9 @@
 from math import ceil
 from time import perf_counter
 
-from .catalog import RACKS, SWITCH, UNITS, VERSION
+from .catalog import RACKS, SWITCH, UNITS, VERSION, rack_for
 from .config import Config
+from .equipment import SERVERS
 
 
 def bank(load: float, size: int, policy: str) -> dict:
@@ -36,7 +37,7 @@ def footprint(c: Config, halls: int, units: int) -> dict:
 
 def finance(
     c: Config,
-    hardware: int,
+    hardware: float,
     network: float,
     plant: dict,
     area: int,
@@ -76,15 +77,16 @@ def finance(
 def evaluate(c: Config, profile: str, n: int) -> dict:
     if not 1 <= n <= 2048:
         raise ValueError("Supported range 1–2048 racks")
-    r = RACKS[profile]
+    r = rack_for(c, profile)
     gpus = n * r.gpus
     leaves = ceil(n / 32)
     switches = leaves + 4
     support = switches * SWITCH["kw"]
-    it = n * r.kw + support
+    rack_load = round(n * r.kw, 3)
+    it = rack_load + support
     peak = it * c.pue
     avg = (
-        n * r.kw * (c.idle_fraction + (1 - c.idle_fraction) * c.utilization) + support
+        rack_load * (c.idle_fraction + (1 - c.idle_fraction) * c.utilization) + support
     ) * c.pue
     plant = {
         k: bank(it if k in ("ups", "cooler") else peak, u.kw, c.redundancy)
@@ -120,12 +122,24 @@ def evaluate(c: Config, profile: str, n: int) -> dict:
         "usable_depth_m": c.depth_m * (1 - c.reserve) - space["required_depth_m"],
         "target_gpus": gpus - c.target_gpus,
     }
+    margins["gpu_memory_gb"] = r.memory_gb_per_gpu - c.min_gpu_memory_gb
+    if profile in SERVERS:
+        server = SERVERS[profile].spec
+        margins.update(
+            rack_u=42 - server.rack_u * r.servers,
+            usable_depth_mm=1000 - server.depth_mm,
+            usable_width_mm=500 - server.width_mm,
+        )
     errors = [f"{k}: short by {-v:.6g}" for k, v in margins.items() if v < 0]
     if c.cooling not in r.compatible:
-        errors.append(f"{profile} requires direct_to_chip")
+        errors.append(f"{profile} requires {r.compatible[0]}")
     return dict(
         id=f"{profile}-{n}",
         profile=profile,
+        rack_kw=r.kw,
+        gpu_memory_gb=r.memory_gb_per_gpu,
+        pricing="loaded rack input" if profile in SERVERS else "synthetic",
+        server_record=SERVERS[profile].evidence() if profile in SERVERS else None,
         racks=n,
         halls=halls,
         gpus=gpus,
@@ -163,9 +177,15 @@ def solve(c: Config, timeout: float | None = None) -> dict:
     rejected = []
     limits = {}
     checked = 0
-    for key, r in RACKS.items():
-        if c.hardware not in ("auto", key):
-            continue
+    keys = (
+        sorted(c.rack_prices_usd)
+        if c.hardware == "catalog"
+        else list(RACKS)
+        if c.hardware == "auto"
+        else [c.hardware]
+    )
+    for key in keys:
+        r = rack_for(c, key)
         low = ceil(c.target_gpus / r.gpus)
         if low > 2048:
             rejected.append(
@@ -196,7 +216,13 @@ def solve(c: Config, timeout: float | None = None) -> dict:
         candidates, key=lambda x: (-x["gpus"], x["capex"], x["annual_kwh"])
     ):
         if not any(
-            b["capex"] <= d["capex"] and b["annual_kwh"] <= d["annual_kwh"]
+            b["capex"] <= d["capex"]
+            and b["annual_kwh"] <= d["annual_kwh"]
+            and (
+                b["capex"] < d["capex"]
+                or b["annual_kwh"] < d["annual_kwh"]
+                or b["gpus"] > d["gpus"]
+            )
             for b in best.values()
         ):
             frontier.append(d)

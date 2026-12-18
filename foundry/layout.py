@@ -1,6 +1,6 @@
 import networkx as nx
 
-from .catalog import RACKS, SWITCH, UNITS
+from .catalog import SWITCH, UNITS, rack_for
 from .config import Config
 
 
@@ -25,7 +25,7 @@ def validate(boxes: list[dict], width: float, depth: float) -> None:
 
 def layout(c: Config, d: dict) -> dict:
     s = d["space"]
-    r = RACKS[d["profile"]]
+    r = rack_for(c, d["profile"])
     boxes: list[dict] = []
     floors = []
     graph: nx.DiGraph[str] = nx.DiGraph()
@@ -39,7 +39,7 @@ def layout(c: Config, d: dict) -> dict:
         h: float,
         depth: float,
         kw: float,
-        usd: int,
+        usd: float,
         rotation: int = 0,
     ) -> str:
         name = f"{kind}-{i + 1:02}"
@@ -82,7 +82,11 @@ def layout(c: Config, d: dict) -> dict:
                 180 * ((j // 8) % 2),
             )
             boxes[-1].update(
-                gpus=r.gpus, servers=r.servers, heat_kw=r.kw, utilization=c.utilization
+                profile=d["profile"],
+                gpus=r.gpus,
+                servers=r.servers,
+                heat_kw=r.kw,
+                utilization=c.utilization,
             )
             graph.add_edge(f"leaf-{i // 32 + 1:02}", name)
             graph.add_edge("pdu", name)
@@ -161,14 +165,14 @@ def layout(c: Config, d: dict) -> dict:
 def simulate(c: Config, d: dict, scene: dict, failure: str) -> dict:
     graph: nx.DiGraph[str] = nx.DiGraph()
     graph.add_edges_from(scene["edges"])
-    r = RACKS[d["profile"]]
+    r = rack_for(c, d["profile"])
     ids = [b["id"] for b in scene["boxes"] if b["kind"] == "rack"]
     allowed = len(ids)
     lost: set[str] = set()
     warning = ""
     if failure == "grid-half":
         available = c.grid_kw * 0.5 / c.pue
-        allowed = max(0, int((available - d["network"]["support_kw"]) // r.kw))
+        allowed = max(0, int((available - d["network"]["support_kw"] + 1e-8) // r.kw))
         warning = "Grid derated 50%; no generator dispatch"
     elif failure in graph and "-" in failure and failure[-1].isdigit():
         kind = failure.split("-")[0]

@@ -1,0 +1,16 @@
+version: "1.0"
+name: DGX comparison / illustrative rack prices
+grid_kw: 10 MW
+budget_usd: 300000000 USD
+target_gpus: 1024
+hardware: catalog
+cooling: air
+redundancy: N+1
+servers_per_rack: 4
+min_gpu_memory_gb: 100
+# Illustrative USD per loaded rack, not vendor quotes.
+rack_prices_usd:
+  dgx-h100@2026-10-17: 1000000
+  dgx-h200@2026-10-17: 1200000
+  dgx-b200@2026-10-17: 1600000
+  dgx-b300@2026-11-10: 2000000

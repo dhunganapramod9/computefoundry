@@ -22,10 +22,11 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { Design, Result, num, money } from "./model";
+import { Equipment, Catalog } from "./Equipment";
 import Viewport from "./Viewport";
 import "./style.css";
 
-type Library = { examples: Record<string, string>; catalog: object };
+type Library = { examples: Record<string, string>; catalog: Catalog };
 function Rows({ data }: { data: object }) {
   return (
     <>
@@ -181,6 +182,26 @@ function Inspector({
         </>
       ) : (
         <>
+          {d.server_record && (
+            <>
+              <h3>{d.profile}</h3>
+              <Rows
+                data={{
+                  servers: d.servers,
+                  rack_kW: d.rack_kw,
+                  GB_per_GPU: d.gpu_memory_gb,
+                }}
+              />
+              <a
+                style={{ color: "var(--cyan)" }}
+                href={d.server_record.html}
+                target="_blank"
+                rel="noreferrer"
+              >
+                System guide ↗
+              </a>
+            </>
+          )}
           <h3>Grid allocation</h3>
           <strong>
             {num(d.peak_kw / 1000)}{" "}
@@ -274,7 +295,7 @@ function App() {
       })
       .catch((e) => E(String(e)));
   }, []);
-  let input: Record<string, string | number> = {};
+  let input: Record<string, unknown> = {};
   try {
     const obj = parse(raw, { maxAliasCount: 0 });
     if (obj && typeof obj === "object") input = obj;
@@ -289,6 +310,9 @@ function App() {
       W(
         stringify({
           ...input,
+          ...(key === "hardware" && v !== "catalog"
+            ? { rack_prices_usd: {}, servers_per_rack: 4 }
+            : {}),
           [key]: options || key === "name" ? v : v === "" ? "" : Number(v),
         }),
       );
@@ -319,7 +343,16 @@ function App() {
       {field("grid_kw", "Grid capacity · kW")}
       {field("budget_usd", "Budget · USD")}
       {field("target_gpus", "Minimum GPUs")}
-      {field("hardware", "Hardware", ["auto", "modular", "integrated"])}
+      {field("hardware", "Hardware", [
+        "auto",
+        "modular",
+        "integrated",
+        "catalog",
+      ])}
+      {input.hardware === "catalog" && (
+        <button onClick={() => M("Catalog")}>Set rack prices</button>
+      )}
+      {field("min_gpu_memory_gb", "Min memory · GB/GPU")}
       {field("cooling", "Cooling", ["air", "hybrid", "direct_to_chip"])}
       {field("redundancy", "Redundancy", ["N", "N+1", "2N"])}
       {field("pue", "Target PUE")}
@@ -465,8 +498,12 @@ function App() {
                     disabled={dirty}
                     onClick={() => choose(x.id)}
                   >
-                    <span>{x.objectives[0]}</span>
-                    <span>{x.id}</span>
+                    <span title={x.objectives.join(" · ")}>
+                      {x.objectives[0].replace(/@[^ ]+/, "")}
+                    </span>
+                    <span title={x.id}>
+                      {x.id.replace(/@\d{4}-\d{2}-\d{2}/, "")}
+                    </span>
                     <span>{num(x.gpus)} GPUs</span>
                     <span>{money(x.capex)}</span>
                     <ChevronRight />
@@ -495,8 +532,8 @@ function App() {
         <span>
           {r?.status} · {r?.hash.slice(0, 12)}
         </span>{" "}
-        Preliminary model · Synthetic equipment & prices · Qualified review
-        required
+        Preliminary · Synthetic support systems · Assumed prices · Qualified
+        review required
       </footer>
       {modal && (
         <div className="shade" onClick={() => M("")}>
@@ -548,8 +585,25 @@ function App() {
                 <button onClick={() => W(loaded)}>Revert</button>
               </>
             )}
-            {modal === "Catalog" && (
-              <pre>{JSON.stringify(lib?.catalog, null, 2)}</pre>
+            {modal === "Catalog" && lib && (
+              <Equipment
+                catalog={lib.catalog}
+                input={input}
+                apply={(rack_prices_usd, servers_per_rack) =>
+                  run(
+                    stringify(
+                      {
+                        ...input,
+                        hardware: "catalog",
+                        cooling: "air",
+                        rack_prices_usd,
+                        servers_per_rack,
+                      },
+                      { version: "1.1" },
+                    ),
+                  )
+                }
+              />
             )}
             {modal === "Validation" && r && (
               <>

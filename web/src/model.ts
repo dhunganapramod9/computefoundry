@@ -23,6 +23,10 @@ export type Scene = {
 };
 type Numbers = Record<string, number>;
 export type Design = {
+  servers: number;
+  rack_kw: number;
+  gpu_memory_gb: number;
+  server_record: { html: string } | null;
   id: string;
   profile: string;
   objectives: string[];

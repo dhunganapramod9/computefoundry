@@ -53,3 +53,42 @@ test("campus workflow", async ({ page }) => {
   );
   expect(errors).toEqual([]);
 });
+
+test("source-backed server selection and pricing", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await page.goto("/");
+  await expect(page.locator(".design")).toHaveCount(4);
+  await page.getByTitle("Catalog").click();
+  const dialog = page.getByRole("dialog");
+  const apply = dialog.getByRole("button", { name: "Apply & optimize" });
+  await expect(apply).toBeDisabled();
+  await expect(dialog.getByText("14,300")).toBeVisible();
+  await dialog.getByLabel("B200 rack price").fill("1600000");
+  await dialog.getByLabel("Servers per rack").fill("3");
+  await expect(apply).toBeDisabled();
+  await dialog.getByLabel("Servers per rack").fill("4");
+  await dialog.getByLabel("H200 rack price").fill("1200000");
+  await dialog.getByLabel("B200 rack price").fill("1600000");
+  await page.screenshot({ path: "test-results/catalog.png" });
+  await apply.click();
+  await expect(page.locator(".active")).toContainText("dgx-h200-625");
+  await expect(page.getByRole("combobox", { name: "Cooling" })).toHaveValue(
+    "air",
+  );
+  await page.getByLabel("Min memory").fill("175");
+  await page.getByRole("button", { name: "Optimize", exact: true }).click();
+  await expect(page.locator(".active")).toContainText("dgx-b200-625");
+  await page.getByRole("button", { name: "Validate", exact: true }).click();
+  await expect(dialog).toContainText("gpu_memory_gb: short by 34");
+  await page.getByTitle("Close").click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByTitle("Catalog").click();
+  await expect(dialog.getByLabel("H200 rack price")).toHaveValue("1200000");
+  await page.screenshot({ path: "test-results/catalog-mobile.png" });
+  expect(errors).toEqual([]);
+});

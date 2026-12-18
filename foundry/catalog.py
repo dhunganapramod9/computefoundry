@@ -1,15 +1,18 @@
 from dataclasses import asdict, dataclass
 
-VERSION = "0.1.0"
+from .config import Config
+from .equipment import SERVERS
+
+VERSION = "0.2.0"
 
 
 @dataclass(frozen=True)
 class Rack:
     servers: int
     gpu_per_server: int
-    kw: int
+    kw: float
     memory_gb_per_gpu: int
-    usd: int
+    usd: float
     compatible: tuple[str, ...]
 
     @property
@@ -38,10 +41,29 @@ UNITS = {
 SWITCH = {"ports": 64, "kw": 1.5, "usd": 30000, "gbps": 400}
 
 
+def rack_for(c: Config, profile: str) -> Rack:
+    if c.hardware != "catalog":
+        if profile not in RACKS or c.hardware not in ("auto", profile):
+            raise ValueError("Profile excluded by configuration")
+        return RACKS[profile]
+    if profile not in c.rack_prices_usd:
+        raise ValueError("Missing rack price")
+    server = SERVERS[profile].spec
+    return Rack(
+        c.servers_per_rack,
+        server.gpus,
+        c.servers_per_rack * server.system_max_w / 1000,
+        server.memory_gb // server.gpus,
+        c.rack_prices_usd[profile],
+        ("air",),
+    )
+
+
 def catalog() -> dict:
     return dict(
         version=VERSION,
-        status="Synthetic planning fixtures • USD, kW, metres",
+        status="Server records from manufacturer guides. Rack, plant and switch fixtures are synthetic.",
+        servers={key: r.evidence() for key, r in SERVERS.items()},
         racks={k: asdict(v) for k, v in RACKS.items()},
         plant={k: asdict(v) for k, v in UNITS.items()},
         switch=SWITCH,

@@ -6,6 +6,8 @@ from typing import Annotated, Literal
 import yaml
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, WithJsonSchema
 
+from .equipment import SERVERS
+
 
 def quantity(units: dict[str, float]):
     def convert(x: object) -> float:
@@ -59,7 +61,7 @@ class Config(BaseModel):
     grid_kw: Power
     budget_usd: Money
     target_gpus: int = Field(gt=0, le=10**7)
-    hardware: Literal["auto", "modular", "integrated"] = "auto"
+    hardware: Literal["auto", "modular", "integrated", "catalog"] = "auto"
     cooling: Literal["air", "hybrid", "direct_to_chip"] = "direct_to_chip"
     redundancy: Literal["N", "N+1", "2N"] = "N+1"
     width_m: int = Field(default=350, gt=0, le=10000)
@@ -81,12 +83,38 @@ class Config(BaseModel):
     build_usd_m2: float = Field(default=3000, ge=0, le=1e6)
     delta_c: float = Field(default=10, ge=1, le=50)
 
+    rack_prices_usd: dict[str, Money] = Field(default_factory=dict, max_length=12)
+    servers_per_rack: int = Field(default=4, ge=1, le=42)
+    min_gpu_memory_gb: int = Field(default=0, ge=0, le=100000)
+
     def model_post_init(self, context: object) -> None:
+        unknown = self.rack_prices_usd.keys() - SERVERS.keys()
+        if unknown:
+            raise ValueError(f"Unknown catalog revision: {sorted(unknown)}")
+        if self.hardware == "catalog" and not self.rack_prices_usd:
+            raise ValueError(
+                "Supply a loaded rack price in rack_prices_usd for at least one catalog revision"
+            )
+        if self.hardware != "catalog" and self.servers_per_rack != 4:
+            raise ValueError("Custom servers_per_rack requires hardware: catalog")
+        if self.hardware != "catalog" and self.rack_prices_usd:
+            raise ValueError("rack_prices_usd requires hardware: catalog")
         if self.distribution_loss > self.pue - 1 + 1e-12:
             raise ValueError("Distribution loss exceeds PUE overhead")
 
     def digest(self) -> str:
-        return hashlib.sha256(self.model_dump_json().encode()).hexdigest()
+        data = self.model_dump()
+        if self.hardware == "catalog":
+            data["rack_prices_usd"] = dict(sorted(self.rack_prices_usd.items()))
+        else:
+            # Preserve hashes of existing version 1.0 studies.
+            data.pop("rack_prices_usd")
+            data.pop("servers_per_rack")
+        if not self.min_gpu_memory_gb:
+            data.pop("min_gpu_memory_gb")
+        return hashlib.sha256(
+            json.dumps(data, separators=(",", ":"), ensure_ascii=False).encode()
+        ).hexdigest()
 
 
 class Loader(yaml.SafeLoader):

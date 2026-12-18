@@ -1,0 +1,19 @@
+{
+  "spec": {
+    "model": "H100",
+    "gpus": 8,
+    "memory_gb": 640,
+    "system_max_w": 10200,
+    "rack_u": 8,
+    "height_mm": 356.0,
+    "width_mm": 482.3,
+    "depth_mm": 897.1
+  },
+  "published": "2026-10-17",
+  "retrieved": "2026-12-18",
+  "html_sha256": "a70c13291fa999b55062ee70452648fbbbff1b677867c814bdc83e6825d2993d",
+  "pdf_sha256": "239ad6be941b81e6b9cad1ca9c727c14347c5696ebd9e4d6cc4ed647c12b0918",
+  "hardware_page": 10,
+  "mechanical_page": 11,
+  "power_page": 11
+}

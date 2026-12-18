@@ -1,6 +1,10 @@
-# Engineering assumptions · model 0.1.0
+# Engineering assumptions · model 0.2.0
 
 The flat version "1.0" YAML schema uses canonical units in field names. Power accepts numeric kW or strings such as "1 MW", "500 kW" and "100 W". Budget accepts numeric USD or "100000 USD". Dimensions use whole metres. Rates are fractions. Unknown fields, aliases, duplicate keys and invalid dimensions fail. Runtime validation also checks converted bounds and PUE overhead. SHA-256 covers normalized JSON in declared field order, including defaults. Match both hash and model version when comparing studies. Inputs are treated as supplied assumptions.
+
+## Catalog mode
+
+See [server records](equipment.md) for data sources, density, compatibility and quote assumptions. The configuration pins model IDs and the report carries the selected record and source hashes.
 
 ## Synthetic inventory
 

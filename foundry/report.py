@@ -78,7 +78,7 @@ def export(c: Config, result: dict, d: dict, scene: dict, fmt: str) -> bytes:
     pdf.multi_cell(
         0,
         6,
-        "PRELIMINARY | Synthetic equipment and pricing. Qualified review required.\nPeak = IT x PUE. Constant PUE, pooled reserves, fixed layout. No CFD, electrical protection study or schedule. See docs/engineering-assumptions.md.\nSource: built-in synthetic catalog "
+        "PRELIMINARY | Preliminary pricing and synthetic support systems. Qualified review required.\nPeak = IT x PUE. Constant PUE, pooled reserves, fixed layout. No CFD, electrical protection study or schedule. See docs/engineering-assumptions.md.\nSource: ComputeFoundry catalog "
         + result["model"],
         new_x="LMARGIN",
     )

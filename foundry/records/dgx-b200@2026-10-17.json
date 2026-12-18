@@ -1,0 +1,19 @@
+{
+  "spec": {
+    "model": "B200",
+    "gpus": 8,
+    "memory_gb": 1440,
+    "system_max_w": 14300,
+    "rack_u": 10,
+    "height_mm": 444.0,
+    "width_mm": 482.3,
+    "depth_mm": 897.1
+  },
+  "published": "2026-10-17",
+  "retrieved": "2026-12-18",
+  "html_sha256": "f8b37516dc1291d8703c5fca1e16ecdec6639dc0c3a221ca9b44dda93be45367",
+  "pdf_sha256": "1127bbbae2d2be782400cd2da900104718b2869b9c0b84d0ad6410c2dc234509",
+  "hardware_page": 10,
+  "mechanical_page": 10,
+  "power_page": 11
+}

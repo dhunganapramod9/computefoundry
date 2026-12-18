@@ -4,7 +4,7 @@ Design the infrastructure behind intelligence.
 
 ComputeFoundry screens AI data center concepts against power, budget, land, cooling and minimum GPU requirements. Explore full-rack alternatives, inspect an interactive 3D layout, simulate outages and reproduce the study from YAML.
 
-**Preliminary engineering only.** The solver uses synthetic hardware and pricing. Obtain qualified engineering review, site surveys, utility commitments and vendor data before making construction or procurement decisions.
+**Preliminary engineering only.** Default examples use synthetic hardware. Catalog mode uses manufacturer specifications with user-supplied rack prices and synthetic support equipment. Obtain qualified engineering review, site surveys, utility commitments and vendor data before making construction or procurement decisions.
 
 ![Atlas campus in the engineering workspace](docs/studio.png)
 
@@ -20,6 +20,12 @@ npm --prefix web run build
 ```
 
 Open http://127.0.0.1:8000. Alternatively use `docker compose up --build`. For live UI development start the API and run `npm --prefix web run dev` in another terminal.
+
+## Compare NVIDIA servers
+
+Open **Catalog** to compare DGX H100, H200, B200 and B300. Enter prices for the populated racks you want to compare, or open **Projects → dgx** for a 10 MW example with illustrative pricing. The same study runs with `foundry optimize examples/dgx.yaml`. See [sources, modeling boundaries and offline document review](docs/equipment.md).
+
+![DGX comparison with example price inputs](docs/catalog.png)
 
 ## Try the campus
 

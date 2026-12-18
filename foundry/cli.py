@@ -3,8 +3,11 @@ import json
 import sys
 from pathlib import Path
 
+from .catalog import catalog
 from .config import Config, dump, parse
 from .engine import solve
+from .equipment import Revision
+from .ingest import inspect_document, review_pair
 from .layout import layout, simulate
 from .report import export
 
@@ -13,6 +16,26 @@ def run() -> int:
     p = argparse.ArgumentParser(prog="foundry")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("schema")
+    cat = sub.add_parser("catalog", help="Show records or their JSON Schema")
+    cat.add_argument("--schema", action="store_true")
+    inspect = sub.add_parser(
+        "inspect", help="Extract a review candidate from a local NVIDIA guide"
+    )
+    inspect.add_argument("path")
+    inspect.add_argument(
+        "--model", choices=["H100", "H200", "B200", "B300"], required=True
+    )
+    review = sub.add_parser(
+        "review",
+        help="Cross-check a local HTML and PDF pair without modifying the catalog",
+    )
+    review.add_argument("html", type=Path)
+    review.add_argument("pdf", type=Path)
+    review.add_argument(
+        "--model", choices=["H100", "H200", "B200", "B300"], required=True
+    )
+    review.add_argument("--published", required=True, metavar="YYYY-MM-DD")
+    review.add_argument("--retrieved", required=True, metavar="YYYY-MM-DD")
     sub.add_parser("init").add_argument("path", nargs="?", default="facility.yaml")
     for cmd in (
         "validate",
@@ -44,6 +67,18 @@ def run() -> int:
     def show(data: object) -> None:
         print(json.dumps(data, indent=2, allow_nan=False))
 
+    if args.cmd == "review":
+        report = review_pair(
+            args.html, args.pdf, args.model, args.published, args.retrieved
+        )
+        show(report)
+        return 0 if report["status"] == "matches pinned revision" else 2
+    if args.cmd == "catalog":
+        show(Revision.model_json_schema() if args.schema else catalog())
+        return 0
+    if args.cmd == "inspect":
+        show(inspect_document(Path(args.path), args.model))
+        return 0
     if args.cmd == "schema":
         show(Config.model_json_schema())
         return 0

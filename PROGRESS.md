@@ -1,3 +1,20 @@
+# ComputeFoundry · local preview 0.2.0
+
+The equipment milestone now supports DGX H100, H200, B200 and B300 with version-pinned HTML/PDF evidence, a local parser and comparison CLI, quote-based search, GPU memory requirements and browser comparison. The existing synthetic mode remains available. [Source register, reproduction and manual review](docs/equipment.md).
+
+Run `foundry optimize examples/dgx.yaml`. The 100 GB minimum excludes H100 and the least-cost design at example prices is 32 four-server H200 racks, 1024 GPUs and 1641.375 kW peak. Pricing and support equipment are illustrative. No independent engineering certification.
+
+## Verification for 0.2.0
+
+- All 52 Python tests and both Chromium Playwright workflows passed. Inspected the catalog at 1440 × 940 and 390 × 844. The mobile comparison scrolls horizontally.
+- All four source pairs matched their stored profiles and hashes using local copies. The installed wheel independently reproduced the B300 check and generated PDF and JSON. Live API responses agreed with the SDK for nine examples and with the installed wheel's DGX scene.
+- Ruff, mypy, Oxlint, Prettier, strict TypeScript, production build and lockfile check passed. Build warnings about JS bundle size and client directives remain. Docker and hosted CI were not run for this revision.
+- Ten warm trials on this machine measured median search / layout milliseconds of 0.19 / 0.19 for cluster, 3.32 / 1.68 for enterprise and 37.94 / 14.50 for campus. Browser orbit timing varies with software rendering.
+
+Next expand the supported source formats, validate real support equipment, and model mixed hardware with workload-specific constraints. Each server has one published revision so far. See [limitations](docs/model-limitations.md). Licensing remains pending.
+
+----
+
 # ComputeFoundry · local preview 0.1.0
 
 ## Working today
