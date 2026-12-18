@@ -7,7 +7,7 @@ export type Box = {
   d: number;
   h: number;
   kw: number;
-  usd: number;
+  usd: number | null;
   gpus?: number;
   heat_kw?: number;
   rotation: number;
@@ -23,6 +23,10 @@ export type Scene = {
 };
 type Numbers = Record<string, number>;
 export type Design = {
+  support_basis: string;
+  warnings: string[];
+  other_it_kw: number;
+  cost_range: { capex_low?: number; capex_high?: number; scope?: string };
   servers: number;
   rack_kw: number;
   gpu_memory_gb: number;
@@ -55,6 +59,15 @@ export type Design = {
   price_sensitivity: Numbers;
 };
 export type Result = {
+  audit?: {
+    passed: boolean;
+    checks: {
+      field: string;
+      expected: string;
+      observed: string;
+      pass: boolean;
+    }[];
+  };
   designs: Design[];
   selected: string;
   scene: Scene;

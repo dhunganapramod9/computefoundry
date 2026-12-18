@@ -2,8 +2,9 @@ from dataclasses import asdict, dataclass
 
 from .config import Config
 from .equipment import SERVERS
+from .support import EVIDENCE
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 
 @dataclass(frozen=True)
@@ -62,7 +63,8 @@ def rack_for(c: Config, profile: str) -> Rack:
 def catalog() -> dict:
     return dict(
         version=VERSION,
-        status="Server records from manufacturer guides. Rack, plant and switch fixtures are synthetic.",
+        support_sources=EVIDENCE,
+        status="Server records from manufacturer guides. Default plant and switch fixtures are synthetic. US study sources are listed separately.",
         servers={key: r.evidence() for key, r in SERVERS.items()},
         racks={k: asdict(v) for k, v in RACKS.items()},
         plant={k: asdict(v) for k, v in UNITS.items()},

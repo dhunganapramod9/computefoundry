@@ -1,6 +1,6 @@
 # Model boundaries
 
-This is a screening model. DGX system records use [published guide values](equipment.md). Synthetic profiles, heat capture fractions, example prices, facility footprints and plant ratings are illustrative. Capacity feasibility applies only to this catalog and packing rule. No guarantees about delivery dates, siting, grid interconnection, local codes, permitting or safety. A different packing could fit a rejected site.
+This is a screening model. DGX system records use [published guide values](equipment.md). Synthetic profiles, heat capture fractions, example prices, facility footprints and default plant ratings are illustrative. The [US reference study](validation.md) uses equipment ratings and a public market benchmark with explicit user allowances. Capacity feasibility applies only to this catalog and packing rule. No guarantees about delivery dates, siting, grid interconnection, local codes, permitting or safety. A different packing could fit a rejected site.
 
 Constant PUE and utilization omit ambient derating, hydraulics, climate, part-load curves, harmonics, fault currents and protection. No CFD or electrical load flow. N+1 and 2N are capacity counts without verified independent paths. Outages are single steady-state events with ideal switching. Graph edges represent logical dependencies. No common-mode faults or availability probability. The network is an aggregate connectivity sketch and cannot predict training throughput.
 

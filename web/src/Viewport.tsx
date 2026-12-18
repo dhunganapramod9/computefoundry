@@ -37,7 +37,7 @@ function Instances({
       : mode === "Heat"
         ? (b.heat_kw ?? 0)
         : mode === "Cost"
-          ? b.usd
+          ? (b.usd ?? 0)
           : mode === "Compute"
             ? (b.gpus ?? 0)
             : b.downstream.length;
@@ -66,11 +66,13 @@ function Instances({
         ? "#ff4848"
         : b.id === selected
           ? "#edffff"
-          : mode === "Physical"
-            ? palette[b.kind]
-            : new T.Color("#233342")
-                .lerp(new T.Color("#25faff"), Math.sqrt(measure(b) / max))
-                .getStyle();
+          : mode === "Cost" && b.usd === null
+            ? "#82858f"
+            : mode === "Physical"
+              ? palette[b.kind]
+              : new T.Color("#233342")
+                  .lerp(new T.Color("#25faff"), Math.sqrt(measure(b) / max))
+                  .getStyle();
       place(body.current, b.w, b.h, b.d, b.h / 2, 0, color);
       place(
         trim.current,
@@ -328,7 +330,12 @@ export default function Viewport({ r, pick, selected }: Props) {
               {site && " • green reserve"}
             </>
           ) : (
-            "Dark → cyan · relative " + mode + " / visible maximum"
+            "Dark → cyan · relative " +
+            mode +
+            " / visible maximum" +
+            (mode === "Cost" && boxes.some((b) => b.usd === null)
+              ? " · grey = bundled"
+              : "")
           ))}
       </div>
     </section>

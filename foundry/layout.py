@@ -1,7 +1,8 @@
 import networkx as nx
 
-from .catalog import SWITCH, UNITS, rack_for
+from .catalog import UNITS, rack_for
 from .config import Config
+from .support import EVIDENCE
 
 
 def validate(boxes: list[dict], width: float, depth: float) -> None:
@@ -39,7 +40,7 @@ def layout(c: Config, d: dict) -> dict:
         h: float,
         depth: float,
         kw: float,
-        usd: float,
+        usd: float | None,
         rotation: int = 0,
     ) -> str:
         name = f"{kind}-{i + 1:02}"
@@ -103,10 +104,12 @@ def layout(c: Config, d: dict) -> dict:
                 0.8,
                 2,
                 1,
-                SWITCH["kw"],
-                int(SWITCH["usd"]),
+                d["network"]["switch_kw"],
+                d["network"]["switch_usd"],
             )
-            boxes[-1]["heat_kw"] = SWITCH["kw"]
+            boxes[-1]["heat_kw"] = d["network"]["switch_kw"]
+            if c.support:
+                boxes[-1]["model"] = EVIDENCE["switch"]["name"]
             graph.add_edge("pdu", name)
             if k == "leaf":
                 for j in range(4):
@@ -129,9 +132,14 @@ def layout(c: Config, d: dict) -> dict:
                 4,
                 3,
                 10,
-                UNITS[k].kw,
-                UNITS[k].usd,
+                b["unit_kw"],
+                None if c.support else UNITS[k].usd,
             )
+            if c.support:
+                boxes[-1].update(
+                    model=EVIDENCE[k]["name"],
+                    pricing="included in construction benchmark",
+                )
             graph.add_edge(name, k + "-bank")
             if k == "transformer":
                 graph.add_edge("grid", name)
@@ -179,7 +187,7 @@ def simulate(c: Config, d: dict, scene: dict, failure: str) -> dict:
         descendants = nx.descendants(graph, failure)
         if kind in d["plant"]:
             b = d["plant"][kind]
-            available = (b["count"] - 1) * UNITS[kind].kw
+            available = (b["count"] - 1) * b["unit_kw"]
             if kind in ("generator", "transformer"):
                 available /= c.pue
             allowed = max(

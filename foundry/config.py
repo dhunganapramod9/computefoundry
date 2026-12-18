@@ -1,12 +1,14 @@
 import hashlib
 import json
 import re
+from decimal import Decimal
 from typing import Annotated, Literal
 
 import yaml
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, WithJsonSchema
 
 from .equipment import SERVERS
+from .support import Support
 
 
 def quantity(units: dict[str, float]):
@@ -16,7 +18,7 @@ def quantity(units: dict[str, float]):
         match = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*([^\s]+)\s*", str(x))
         if not match or match[2] not in units:
             raise ValueError(f"Expected number in {list(units)}")
-        return float(match[1]) * units[match[2]]
+        return float(Decimal(match[1]) * Decimal(str(units[match[2]])))
 
     return BeforeValidator(convert, json_schema_input_type=float | str)
 
@@ -87,7 +89,18 @@ class Config(BaseModel):
     servers_per_rack: int = Field(default=4, ge=1, le=42)
     min_gpu_memory_gb: int = Field(default=0, ge=0, le=100000)
 
+    support: Support | None = None
+
     def model_post_init(self, context: object) -> None:
+        if self.support:
+            if self.hardware != "catalog" or self.cooling != "air":
+                raise ValueError(
+                    "US reference requires catalog hardware and air cooling"
+                )
+            if self.build_usd_m2 or self.installation or self.contingency:
+                raise ValueError(
+                    "Set build_usd_m2, installation and contingency to 0. Construction benchmark includes these costs."
+                )
         unknown = self.rack_prices_usd.keys() - SERVERS.keys()
         if unknown:
             raise ValueError(f"Unknown catalog revision: {sorted(unknown)}")
@@ -104,6 +117,8 @@ class Config(BaseModel):
 
     def digest(self) -> str:
         data = self.model_dump()
+        if not self.support:
+            data.pop("support")
         if self.hardware == "catalog":
             data["rack_prices_usd"] = dict(sorted(self.rack_prices_usd.items()))
         else:

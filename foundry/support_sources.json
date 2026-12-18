@@ -1,0 +1,65 @@
+{
+  "transformer": {
+    "name": "Daelim 2500 kVA pad-mounted reference",
+    "rating": "2500 kVA, three phase, 60 Hz, 480/277 V option. Multiply by input power factor.",
+    "url": "https://www.daelimtransformer.com/2500-kva-transformer.html",
+    "retrieved": "2026-12-18",
+    "sha256": "e785b48390d8ae9bbec6520e282df9793b68e1070374ba03818ddd66cb75ad0c"
+  },
+  "ups": {
+    "name": "Eaton Power Xpert 9395P",
+    "rating": "1200 kVA / 1200 kW at unity output power factor. 480 V option. Battery runtime excluded.",
+    "url": "https://www.eaton.com/us/en-us/catalog/backup-power-ups-surge-it-power-distribution/power-xpert-9395p-high-performance-ups.html",
+    "retrieved": "2026-12-18",
+    "sha256": "738c676bea41b0526db0b5f5e6d9fdbe0a78d84202a1e6087730907569c01575"
+  },
+  "generator": {
+    "name": "Cummins C3000D6E",
+    "rating": "Standby 3000 kW / 3750 kVA. Data center continuous is 2750 kW. Standby duty only.",
+    "url": "https://www.cummins.com/en-na/generators/products/c3000d6e",
+    "retrieved": "2026-12-18",
+    "sha256": "5b0f90c467190df4d46c6adb7f6eb136036b0e2804f5e290f800ad50cf36490d"
+  },
+  "cooler": {
+    "name": "Trane Ascend air-cooled data center chiller",
+    "rating": "Family maximum 2 MW thermal. Apply site capacity fraction. Requires manufacturer selection.",
+    "url": "https://www.trane.com/commercial/north-america/us/en/products-systems/chillers/data-center-chillers.html",
+    "retrieved": "2026-12-18",
+    "sha256": "26bddd9cc41a40531c9efe2e5d4d08753f08401cabe86faa3ffb791a6eb6ce73"
+  },
+  "switch": {
+    "name": "Arista 7060DX5-64S",
+    "rating": "Technical specifications p. 6. 64 ports at 400 GbE. Maximum 1716 W, typical 489 W excludes transceivers.",
+    "url": "https://www.arista.com/assets/data/pdf/Datasheets/7060X5-Datasheet.pdf",
+    "retrieved": "2026-12-18",
+    "sha256": "0b2ab768ce994e426fa326d07717475c22bdb04c9aa390aa77fd01b1acd8af1e"
+  },
+  "construction": {
+    "name": "Turner & Townsend 2026–27",
+    "rating": "Advanced US AI construction range USD 14–16 per watt. Scenario range, no bid.",
+    "url": "https://www.turnerandtownsend.com/insights/data-centre-construction-cost-index-2026-27/",
+    "retrieved": "2026-12-18",
+    "sha256": "a4dcffbc8989c471915068f4a724c15367f0ae6a4b1038c9ec1dd3c367697b29"
+  },
+  "scope": {
+    "name": "Index methodology",
+    "rating": "Typical 60 MW IT benchmark. Includes MEP equipment, contractor margin and contingency. Excludes active IT and land.",
+    "url": "https://reports.turnerandtownsend.com/data-centre-construction-cost-index-2026/methodology",
+    "retrieved": "2026-12-18",
+    "sha256": "7833e7b4171dcafbd7f8f609ec87f274a3a2a1ef566b7daf3e714593c58b41de"
+  },
+  "texas_example": {
+    "name": "US EIA Electric Power Annual table 2.10",
+    "rating": "2025 Texas industrial average 6.35 cents/kWh. Example only, no tariff guarantee.",
+    "url": "https://www.eia.gov/electricity/annual/html/epa_02_10.html",
+    "retrieved": "2026-12-18",
+    "sha256": "6e846bc61c0db68c19688ba23fbba84618eeb83c7ed98e7d2a60862ee8ce13bb"
+  },
+  "validation": {
+    "name": "NVIDIA DGX SuperPOD H100 planning guide",
+    "rating": "Table 2 and component power and heat for 127 nodes.",
+    "url": "https://docs.nvidia.com/dgx-superpod/design-guides/dgx-superpod-data-center-design-h100/latest/planning.html",
+    "retrieved": "2026-12-18",
+    "sha256": "f6ad219f65520b9710d52f5ee23cd3a7ed18fcbcc823e7e34d12be70a4c53ff5"
+  }
+}

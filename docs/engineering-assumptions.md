@@ -1,6 +1,6 @@
-# Engineering assumptions · model 0.2.0
+# Engineering assumptions · model 0.3.0
 
-The flat version "1.0" YAML schema uses canonical units in field names. Power accepts numeric kW or strings such as "1 MW", "500 kW" and "100 W". Budget accepts numeric USD or "100000 USD". Dimensions use whole metres. Rates are fractions. Unknown fields, aliases, duplicate keys and invalid dimensions fail. Runtime validation also checks converted bounds and PUE overhead. SHA-256 covers normalized JSON in declared field order, including defaults. Match both hash and model version when comparing studies. Inputs are treated as supplied assumptions.
+The version "1.0" YAML schema uses canonical units in field names. Power accepts numeric kW or strings such as "1 MW", "500 kW" and "100 W". Budget accepts numeric USD or "100000 USD". Dimensions use whole metres. Rates are fractions. Unknown fields, aliases, duplicate keys and invalid dimensions fail. Runtime validation also checks converted bounds and PUE overhead. SHA-256 covers normalized JSON in declared field order, including defaults. Match both hash and model version when comparing studies. Inputs are treated as supplied assumptions.
 
 ## Catalog mode
 
@@ -10,7 +10,11 @@ See [server records](equipment.md) for data sources, density, compatibility and 
 
 See [catalog.py](../foundry/catalog.py) for fixture prices and ratings. Each modular rack holds eight 8-GPU servers at 96 kW total. An integrated rack is one indivisible 72-GPU assembly at 102 kW requiring direct-to-chip cooling. Rack ratings include all server and storage overhead. No standalone GPU TDP is added. No prices are quotes. Manufacturer reference records are informational.
 
-## Model equations
+## US reference mode
+
+See [validation](validation.md) for the opt-in power ratings, fixed additional IT, public cost range, strict upper budget test, tariff assumptions and physical limitations. In that mode use 1.716 kW per switch plus fixed other IT for peak, average and outage cases. The construction range replaces the default plant and installation charges.
+
+## Model equations for default fixtures
 
 - Racks start at ceil(target / GPUs per rack). One 400 Gbps downlink per rack, up to 32 downlinks per leaf, four equal-speed uplinks to four distinct spines. Each spine supports 64 leaves. Worst leaf oversubscription is occupied downlinks / 4. Cable is the sum of horizontal Manhattan distances between linked switch and rack centers including switch-to-switch runs. No slack or vertical runs.
 - IT kW = racks × rack kW + (leaves + 4) × 1.5 kW. Peak grid kW = IT × PUE. Divide grid kW by PUE to get the IT upper bound. Distribution loss = IT × loss fraction. Cooling and other auxiliaries share the rest of PUE overhead. Neither is added again.

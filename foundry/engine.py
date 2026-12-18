@@ -1,15 +1,18 @@
+from decimal import Decimal
 from math import ceil
 from time import perf_counter
 
 from .catalog import RACKS, SWITCH, UNITS, VERSION, rack_for
 from .config import Config
 from .equipment import SERVERS
+from .support import SWITCH_KW, cost_range
 
 
-def bank(load: float, size: int, policy: str) -> dict:
-    n = ceil(load / size)
+def bank(load: float, size: float, policy: str) -> dict:
+    n = ceil(Decimal(str(load)) / Decimal(str(size)))
     count = {"N": n, "N+1": n + 1, "2N": 2 * n}[policy]
     return dict(
+        unit_kw=size,
         count=count,
         active=n,
         installed_kw=count * size,
@@ -44,6 +47,7 @@ def finance(
     energy: float,
     gpus: int,
     peak: float,
+    it_kw: float,
 ) -> dict:
     parts = {
         "compute": hardware,
@@ -51,9 +55,16 @@ def finance(
         "construction": area * c.build_usd_m2,
         "land": c.width_m * c.depth_m * c.land_usd_m2,
     }
-    parts.update({k: b["count"] * UNITS[k].usd for k, b in plant.items()})
-    parts["installation"] = (sum(parts.values()) - parts["land"]) * c.installation
-    parts["contingency"] = sum(parts.values()) * c.contingency
+    scenario = {}
+    if c.support:
+        parts.pop("construction")
+        parts["owner_allowance"] = c.support.other_usd
+        scenario = cost_range(it_kw, sum(parts.values()))
+        parts["construction_with_plant"] = it_kw * 1000 * scenario["usd_per_it_w_high"]
+    else:
+        parts.update({k: b["count"] * UNITS[k].usd for k, b in plant.items()})
+        parts["installation"] = (sum(parts.values()) - parts["land"]) * c.installation
+        parts["contingency"] = sum(parts.values()) * c.contingency
     cap = sum(parts.values())
     power = energy * c.usd_kwh
     upkeep = cap * c.maintenance
@@ -61,6 +72,7 @@ def finance(
     tco = cap + annual * c.years
     return dict(
         costs=parts,
+        cost_range=scenario,
         capex=cap,
         electricity=power,
         maintenance=upkeep,
@@ -81,16 +93,26 @@ def evaluate(c: Config, profile: str, n: int) -> dict:
     gpus = n * r.gpus
     leaves = ceil(n / 32)
     switches = leaves + 4
-    support = switches * SWITCH["kw"]
+    switch_kw = SWITCH_KW if c.support else SWITCH["kw"]
+    switch_usd = c.support.switch_usd if c.support else SWITCH["usd"]
+    extra = c.support.other_it_kw if c.support else 0
+    support = switches * switch_kw + extra
     rack_load = round(n * r.kw, 3)
-    it = rack_load + support
-    peak = it * c.pue
+    # A binary roundoff at a service limit can reject a design or add a whole unit.
+    it_exact = (
+        Decimal(str(rack_load))
+        + switches * Decimal(str(switch_kw))
+        + Decimal(str(extra))
+    )
+    it = float(it_exact)
+    peak = float(it_exact * Decimal(str(c.pue)))
     avg = (
         rack_load * (c.idle_fraction + (1 - c.idle_fraction) * c.utilization) + support
     ) * c.pue
+    ratings = c.support.ratings() if c.support else {k: u.kw for k, u in UNITS.items()}
     plant = {
-        k: bank(it if k in ("ups", "cooler") else peak, u.kw, c.redundancy)
-        for k, u in UNITS.items()
+        k: bank(it if k in ("ups", "cooler") else peak, rating, c.redundancy)
+        for k, rating in ratings.items()
     }
     halls = ceil(n / 64)
     space = footprint(c, halls, sum(b["count"] for b in plant.values()))
@@ -106,12 +128,13 @@ def evaluate(c: Config, profile: str, n: int) -> dict:
     costs = finance(
         c,
         n * r.usd,
-        switches * SWITCH["usd"],
+        switches * switch_usd,
         plant,
         space["building_m2"],
         avg * 8760,
         gpus,
         peak,
+        it,
     )
     margins = {
         "grid_kw": c.grid_kw - peak,
@@ -137,6 +160,18 @@ def evaluate(c: Config, profile: str, n: int) -> dict:
         id=f"{profile}-{n}",
         profile=profile,
         rack_kw=r.kw,
+        support_basis=c.support.basis if c.support else "synthetic",
+        other_it_kw=extra,
+        compute_kw=rack_load,
+        warnings=(
+            [
+                "Benchmark extrapolation from a typical 60 MW IT basis. Unit prices and exact footprints unknown.",
+                "Fixed other IT allowance has no physical layout or individual failure model.",
+                "Validate electrical interfaces, site derating and owner allowances before use.",
+            ]
+            if c.support
+            else ["Synthetic plant, construction and networking assumptions."]
+        ),
         gpu_memory_gb=r.memory_gb_per_gpu,
         pricing="loaded rack input" if profile in SERVERS else "synthetic",
         server_record=SERVERS[profile].evidence() if profile in SERVERS else None,
@@ -160,6 +195,9 @@ def evaluate(c: Config, profile: str, n: int) -> dict:
             leaves=leaves,
             spines=4,
             support_kw=support,
+            switch_kw=switch_kw,
+            switch_usd=switch_usd,
+            total_switch_kw=switch_kw * switches,
             downlinks=n,
             uplinks=leaves * 4,
             aggregate_uplink_gbps=leaves * 4 * SWITCH["gbps"],

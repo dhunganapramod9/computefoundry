@@ -6,6 +6,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import layout, parse, simulate, solve
+from .audit import reconcile
 from .catalog import catalog
 from .report import export
 
@@ -56,6 +57,11 @@ def run(body: Request, fmt: str | None = None):
             return Response(
                 export(c, result, d, scene, fmt), media_type="application/octet-stream"
             )
+        audit = (
+            reconcile({"result": result, "selected": d["id"], "scene": scene})
+            if c.support
+            else None
+        )
         impact = simulate(c, d, scene, body.failure) if body.failure else None
         return {
             **result,
@@ -63,6 +69,7 @@ def run(body: Request, fmt: str | None = None):
             "scene": scene,
             "selected": d["id"],
             "impact": impact,
+            "audit": audit,
         }
     except ValueError as e:
         raise HTTPException(422, detail=str(e)) from e

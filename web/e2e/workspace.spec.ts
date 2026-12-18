@@ -92,3 +92,28 @@ test("source-backed server selection and pricing", async ({ page }) => {
   await page.screenshot({ path: "test-results/catalog-mobile.png" });
   expect(errors).toEqual([]);
 });
+
+test("benchmark costs and reconciliation", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 1440, height: 950 });
+  await page.goto("/");
+  await expect(page.locator(".design")).toHaveCount(4);
+  await page.getByTitle("Projects", { exact: true }).click();
+  await page.getByRole("button", { name: "texas", exact: true }).click();
+  await expect(page.getByText("US benchmark · 2026")).toBeVisible({
+    timeout: 15000,
+  });
+  await page.getByTitle("Financial").click();
+  await expect(page.getByRole("dialog")).toContainText("$14–16");
+  await page.screenshot({ path: "test-results/benchmark.png" });
+  await page.getByTitle("Close").click();
+  await page.getByRole("button", { name: "Validate", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "36/36 baseline calculation checks passed",
+  );
+  await page.getByTitle("Close").click();
+  await page.getByLabel("Select equipment").selectOption("ups-01");
+  await expect(page.getByText("Eaton Power Xpert 9395P")).toBeVisible();
+  expect(errors).toEqual([]);
+});

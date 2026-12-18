@@ -7,6 +7,7 @@ from fpdf import FPDF
 
 from .catalog import catalog
 from .config import Config, dump
+from .support import EVIDENCE
 
 
 def export(c: Config, result: dict, d: dict, scene: dict, fmt: str) -> bytes:
@@ -47,6 +48,7 @@ def export(c: Config, result: dict, d: dict, scene: dict, fmt: str) -> bytes:
                 inputs=c.model_dump(),
                 design=d,
                 cable_m=scene["cable_m"],
+                support_sources=EVIDENCE if c.support else {},
             )
         )
     )
@@ -78,7 +80,7 @@ def export(c: Config, result: dict, d: dict, scene: dict, fmt: str) -> bytes:
     pdf.multi_cell(
         0,
         6,
-        "PRELIMINARY | Preliminary pricing and synthetic support systems. Qualified review required.\nPeak = IT x PUE. Constant PUE, pooled reserves, fixed layout. No CFD, electrical protection study or schedule. See docs/engineering-assumptions.md.\nSource: ComputeFoundry catalog "
+        "PRELIMINARY | Check support_basis and cost assumptions. Qualified review required.\nPeak = IT x PUE. Constant PUE, pooled reserves, fixed layout. No CFD, electrical protection study or schedule. See docs/engineering-assumptions.md.\nSource: ComputeFoundry catalog "
         + result["model"],
         new_x="LMARGIN",
     )
@@ -86,7 +88,9 @@ def export(c: Config, result: dict, d: dict, scene: dict, fmt: str) -> bytes:
         pdf.multi_cell(
             0,
             5,
-            f"{k:<40} {v}".encode("latin1", "replace").decode("latin1"),
+            f"{k:<40} {v}".replace("–", "-")
+            .encode("latin1", "replace")
+            .decode("latin1"),
             new_x="LMARGIN",
         )
     return bytes(pdf.output())

@@ -33,7 +33,13 @@ function Rows({ data }: { data: object }) {
       {Object.entries(data).map(([k, v]) => (
         <div key={k} className="row">
           <span>{k.replaceAll("_", " ")}</span>
-          <b>{typeof v === "number" ? num(v) : String(v)}</b>
+          <b>
+            {typeof v === "number"
+              ? num(v)
+              : v === null
+                ? "Bundled"
+                : String(v)}
+          </b>
         </div>
       ))}
     </>
@@ -202,6 +208,17 @@ function Inspector({
               </a>
             </>
           )}
+          {d.support_basis !== "synthetic" && (
+            <>
+              <h3>US benchmark · 2026</h3>
+              <Rows
+                data={{
+                  other_IT_kW: d.other_it_kw,
+                  checks: r.audit?.passed ? "Passed" : "Review",
+                }}
+              />
+            </>
+          )}
           <h3>Grid allocation</h3>
           <strong>
             {num(d.peak_kw / 1000)}{" "}
@@ -338,15 +355,17 @@ function App() {
       </label>
     );
   }
+  const support =
+    input.support && typeof input.support === "object"
+      ? (input.support as Record<string, unknown>)
+      : null;
   const fields = (
     <>
       {field("grid_kw", "Grid capacity · kW")}
       {field("budget_usd", "Budget · USD")}
       {field("target_gpus", "Minimum GPUs")}
       {field("hardware", "Hardware", [
-        "auto",
-        "modular",
-        "integrated",
+        ...(support ? [] : ["auto", "modular", "integrated"]),
         "catalog",
       ])}
       {input.hardware === "catalog" && (
@@ -356,6 +375,40 @@ function App() {
       {field("cooling", "Cooling", ["air", "hybrid", "direct_to_chip"])}
       {field("redundancy", "Redundancy", ["N", "N+1", "2N"])}
       {field("pue", "Target PUE")}
+      {support && (
+        <details>
+          <summary>US benchmark inputs</summary>
+          {Object.entries({
+            power_factor: "Power factor",
+            chiller_fraction: "Chiller capacity fraction",
+            switch_usd: "Switch · USD",
+            other_it_kw: "Other IT · kW",
+            other_usd: "Owner allowance · USD",
+          }).map(([key, label]) => (
+            <label key={key}>
+              {label}
+              <input
+                type="number"
+                value={String(support[key] ?? "")}
+                onChange={(e) =>
+                  W(
+                    stringify({
+                      ...input,
+                      support: {
+                        ...support,
+                        [key]:
+                          e.target.value === "" ? "" : Number(e.target.value),
+                      },
+                    }),
+                  )
+                }
+              />
+            </label>
+          ))}
+          {field("usd_kwh", "Electricity · USD/kWh")}
+          <p>{String(support.price_note)}</p>
+        </details>
+      )}
     </>
   );
   const actions = [
@@ -532,8 +585,11 @@ function App() {
         <span>
           {r?.status} · {r?.hash.slice(0, 12)}
         </span>{" "}
-        Preliminary · Synthetic support systems · Assumed prices · Qualified
-        review required
+        Preliminary ·{" "}
+        {d?.support_basis === "us-ai-2026"
+          ? "US construction benchmark"
+          : "Synthetic support systems"}{" "}
+        · Assumed prices · Qualified review required
       </footer>
       {modal && (
         <div className="shade" onClick={() => M("")}>
@@ -623,12 +679,62 @@ function App() {
                     <Rows data={r.limits} />
                   </>
                 )}
+                {d?.warnings.map((w) => (
+                  <p key={w}>{w}</p>
+                ))}
+                {r.audit && (
+                  <details>
+                    <summary>
+                      {r.audit.checks.filter((x) => x.pass).length}/
+                      {r.audit.checks.length} baseline calculation checks passed
+                    </summary>
+                    <p>
+                      Independent calculation path. Professional sign-off
+                      required.
+                    </p>
+                    {r.audit.checks.map((x) => (
+                      <Rows
+                        key={x.field}
+                        data={{
+                          [x.field]: x.pass
+                            ? "Pass"
+                            : x.observed + " vs " + x.expected,
+                        }}
+                      />
+                    ))}
+                  </details>
+                )}
                 <pre>{r.hash}</pre>
               </>
             )}
             {modal === "Compare" && r && <Compare r={r} choose={choose} />}
             {modal === "Financial" && d && (
               <>
+                {d.cost_range.capex_low !== undefined && (
+                  <>
+                    <h3>US advanced AI · construction range</h3>
+                    <strong>
+                      {money(d.cost_range.capex_low)} – {money(d.capex)}
+                    </strong>
+                    <p>
+                      Total CAPEX scenarios using $14–16 per peak IT watt for
+                      construction. The budget test uses the upper scenario.{" "}
+                      {d.cost_range.scope}
+                    </p>
+                    {["construction", "scope"].map((k) => (
+                      <p key={k}>
+                        <a
+                          style={{ color: "var(--cyan)" }}
+                          href={lib?.catalog.support_sources[k].url}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {lib?.catalog.support_sources[k].name} ↗
+                        </a>
+                      </p>
+                    ))}
+                  </>
+                )}
                 <h3>CAPEX · USD</h3>
                 {Object.entries(d.costs).map(([k, v]) => (
                   <div key={k}>

@@ -4,7 +4,7 @@ Design the infrastructure behind intelligence.
 
 ComputeFoundry screens AI data center concepts against power, budget, land, cooling and minimum GPU requirements. Explore full-rack alternatives, inspect an interactive 3D layout, simulate outages and reproduce the study from YAML.
 
-**Preliminary engineering only.** Default examples use synthetic hardware. Catalog mode uses manufacturer specifications with user-supplied rack prices and synthetic support equipment. Obtain qualified engineering review, site surveys, utility commitments and vendor data before making construction or procurement decisions.
+**Preliminary engineering only.** Default examples use synthetic hardware. Catalog mode uses manufacturer specifications with user-supplied rack prices and either synthetic support equipment or the optional US benchmark. Obtain qualified engineering review, site surveys, utility commitments and vendor data before making construction or procurement decisions.
 
 ![Atlas campus in the engineering workspace](docs/studio.png)
 
@@ -20,6 +20,17 @@ npm --prefix web run build
 ```
 
 Open http://127.0.0.1:8000. Alternatively use `docker compose up --build`. For live UI development start the API and run `npm --prefix web run dev` in another terminal.
+
+## Audit the US example
+
+Open **Projects → texas** for a 60 MW IT example with manufacturer ratings, a published US construction range and editable assumptions. See the [engineering checks and cost evidence](docs/validation.md) for measured discrepancies, the cost breakdown and reproduction commands. The simplified network underestimates the published 127-node reference by 9.22% without extra IT allowances.
+
+![Benchmark scope and costs](docs/benchmark.png)
+
+```sh
+foundry export examples/texas.yaml -o texas.json
+foundry audit texas.json
+```
 
 ## Compare NVIDIA servers
 

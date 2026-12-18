@@ -3,6 +3,7 @@ import json
 import sys
 from pathlib import Path
 
+from .audit import audit_file
 from .catalog import catalog
 from .config import Config, dump, parse
 from .engine import solve
@@ -16,6 +17,9 @@ def run() -> int:
     p = argparse.ArgumentParser(prog="foundry")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("schema")
+    sub.add_parser("audit", help="Reconcile a US benchmark JSON export").add_argument(
+        "path", type=Path
+    )
     cat = sub.add_parser("catalog", help="Show records or their JSON Schema")
     cat.add_argument("--schema", action="store_true")
     inspect = sub.add_parser(
@@ -67,6 +71,8 @@ def run() -> int:
     def show(data: object) -> None:
         print(json.dumps(data, indent=2, allow_nan=False))
 
+    if args.cmd == "audit":
+        return audit_file(args.path)
     if args.cmd == "review":
         report = review_pair(
             args.html, args.pdf, args.model, args.published, args.retrieved

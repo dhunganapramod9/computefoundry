@@ -1,0 +1,28 @@
+version: "1.0"
+name: Texas / US construction benchmark
+hardware: catalog
+cooling: air
+grid_kw: 80 MW
+target_gpus: 46080
+servers_per_rack: 4
+rack_prices_usd:
+  dgx-h100@2026-10-17: 1000000
+budget_usd: 3000000000 USD
+width_m: 360
+depth_m: 450
+redundancy: N+1
+pue: 1.25
+# EIA Table 2.10, Texas 2025 industrial average. Replace with site tariff.
+usd_kwh: 0.0635
+# Avoid overlapping allowances already covered by the benchmark.
+build_usd_m2: 0
+installation: 0
+contingency: 0
+support:
+  basis: us-ai-2026
+  power_factor: 0.95
+  chiller_fraction: 0.8
+  switch_usd: 30000
+  other_it_kw: 1200
+  other_usd: 50000000
+  price_note: Illustrative loaded racks, switches and owner allowance. Replace with quotes. Extra IT load is a scenario.

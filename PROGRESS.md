@@ -1,3 +1,15 @@
+# ComputeFoundry · local preview 0.3.0
+
+The opt-in Texas study combines public equipment ratings, an aggregate US construction benchmark and explicit assumptions. Prior studies retain their original fixture pricing. [Evidence, reproduction and limitations](docs/validation.md) cover the method and decision boundaries.
+
+- Corrected a false infeasible result at 75045.105 kW, with regression tests at equality and one watt below.
+- The arithmetic audit passed 36 checks for the minimum Texas design. Tests also detect changed costs, power, inventory and capacity. The external HiGHS upper bound agrees with the maximum count of 1536 racks. IAPWS water flow errors stayed below 0.182% in the three tested cases.
+- The 127-node published reference exceeded modeled IT by 132.992 kW without an additional IT allowance. Do not extrapolate the 9.222% discrepancy. Obtain actual storage, management and network inventories.
+- 66 Python tests and 3 Chromium workflows passed. Ruff, mypy, strict TypeScript, Oxlint, Prettier, production bundle and isolated wheel checks passed. Vite still warns about bundle size and client directives. No Docker rebuild or hosted CI run for this revision.
+- No independent professional sign-off or supplier quotes. The benchmark cannot price redundancy changes or validate site-specific performance. Next obtain measured BOM and duty data, validate interfaces and replace site assumptions. Licensing remains pending.
+
+----
+
 # ComputeFoundry · local preview 0.2.0
 
 The equipment milestone now supports DGX H100, H200, B200 and B300 with version-pinned HTML/PDF evidence, a local parser and comparison CLI, quote-based search, GPU memory requirements and browser comparison. The existing synthetic mode remains available. [Source register, reproduction and manual review](docs/equipment.md).

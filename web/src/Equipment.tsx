@@ -25,7 +25,14 @@ type Server = {
     depth_mm: number;
   };
 };
-export type Catalog = { servers: Record<string, Server>; version: string };
+export type Catalog = {
+  support_sources: Record<
+    string,
+    { name: string; rating: string; url: string }
+  >;
+  servers: Record<string, Server>;
+  version: string;
+};
 type Prices = Record<string, number>;
 
 export function Equipment({
@@ -37,7 +44,7 @@ export function Equipment({
   input: Record<string, unknown>;
   apply: (quotes: Prices, count: number) => void;
 }) {
-  const { servers, ...fixtures } = catalog;
+  const { servers, support_sources, ...fixtures } = catalog;
   const [prices, setPrices] = useState<Prices>(() =>
     typeof input.rack_prices_usd === "object" && input.rack_prices_usd !== null
       ? (input.rack_prices_usd as Prices)
@@ -144,7 +151,7 @@ export function Equipment({
         <p>
           Enter one or more fully loaded rack prices. Changing density clears
           prices. Applying uses air cooling in a planning envelope of 42U.
-          Support systems remain synthetic.
+          Support model follows the project configuration.
         </p>
         <button
           className="primary"
@@ -177,6 +184,17 @@ export function Equipment({
               </a>
             ))}
             <p>Record SHA-256 · {r.record_sha256}</p>
+          </article>
+        ))}
+      </details>
+      <details>
+        <summary>US reference equipment and cost sources</summary>
+        {Object.entries(support_sources).map(([key, s]) => (
+          <article key={key}>
+            <a target="_blank" rel="noreferrer" href={s.url}>
+              {s.name} ↗
+            </a>
+            <p>{s.rating}</p>
           </article>
         ))}
       </details>
