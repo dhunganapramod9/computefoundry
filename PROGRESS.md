@@ -5,7 +5,7 @@ Open Projects → delivery → Engineering. [Reproduction and boundaries](docs/d
 - The example permits 59 racks. At 60 the main feeder exceeds 130 A. The minimum design has 43 calendar days to spare. A leaf failure removes one link each from 32 servers.
 - The 33-bus sweep and nodal Newton check agree to within 8e-12 pu. Both calculations were developed in this project. External professional review, measured duty data and supplier quotes remain outstanding. The example extrapolates construction costs from a much larger reference.
 - 84 Python tests, four browser workflows, Ruff, mypy, UI lint and production build passed. The performance harness ran on three fixtures. An isolated wheel produced PDF and JSON and passed 102 export checks on the example. Vite emitted bundle size and module directive warnings. Docker and hosted CI were not rerun.
-- Local only. A distribution license and independent engineering review remain open decisions before broader release.
+- Apache-2.0 covers the project. Independent engineering review remains outstanding.
 
 ----
 

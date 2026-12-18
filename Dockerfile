@@ -8,7 +8,7 @@ RUN npm run build
 FROM python:3.12-slim
 COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /usr/local/bin/uv
 WORKDIR /app
-COPY pyproject.toml uv.lock ./
+COPY pyproject.toml uv.lock LICENSE ./
 COPY --chmod=755 foundry foundry
 COPY --chmod=755 examples examples
 COPY --from=frontend /web/dist web/dist

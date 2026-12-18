@@ -91,4 +91,8 @@ Browse FastAPI's interactive schema at `/docs`. GET `/api/library` returns examp
 
 [Methodology](docs/engineering-assumptions.md) · [Scope](docs/model-limitations.md) · [Research](docs/research.md) · [Architecture](docs/architecture.md) · [Roadmap](docs/roadmap.md) · [Contributing](CONTRIBUTING.md) · [Verification](PROGRESS.md)
 
-License pending owner decision. No open-source license has been applied.
+## License
+
+ComputeFoundry is licensed under the [Apache License, Version 2.0](LICENSE). You may use, modify and distribute it commercially under those terms. When redistributing, include the license, preserve applicable notices and mark modified files.
+
+Third-party dependencies and referenced vendor materials retain their own terms. See the [equipment sources](docs/equipment.md) and [infrastructure references](docs/validation.md).
