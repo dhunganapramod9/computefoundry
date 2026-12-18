@@ -44,6 +44,7 @@ def run() -> int:
     for cmd in (
         "validate",
         "calculate",
+        "commission",
         "optimize",
         "simulate",
         "export",
@@ -56,7 +57,7 @@ def run() -> int:
             a.add_argument("other")
         if cmd == "simulate":
             a.add_argument("--failure", required=True)
-        if cmd in ("simulate", "export", "report"):
+        if cmd in ("simulate", "export", "report", "commission"):
             a.add_argument("--design", help="Design ID from optimize")
         if cmd == "export":
             a.add_argument(
@@ -125,7 +126,15 @@ def run() -> int:
     c = parse(Path(args.path).read_text())
     result = solve(c)
     if args.cmd == "validate":
-        show({k: result[k] for k in ("status", "hash", "rejected")})
+        summary = {k: result[k] for k in ("status", "hash", "rejected")}
+        if c.commissioning and result["designs"]:
+            summary["baseline_service"] = {
+                d["id"]: d["commissioning"]["scenarios"][0]["status"]
+                for d in result["designs"]
+            }
+            show(summary)
+            return 0 if "READY" in summary["baseline_service"].values() else 2
+        show(summary)
     elif args.cmd == "optimize" or not result["designs"]:
         show(result)
     else:
@@ -139,6 +148,16 @@ def run() -> int:
         )
         if not d:
             raise ValueError("Unknown design ID")
+        if args.cmd == "commission":
+            if "commissioning" not in d:
+                raise ValueError("Add commissioning to the study")
+            report = d["commissioning"]
+            show(
+                dict(
+                    model=result["model"], hash=result["hash"], design=d["id"], **report
+                )
+            )
+            return 0 if report["scenarios"][0]["status"] == "READY" else 2
         if args.cmd == "calculate":
             show(d)
             return 0

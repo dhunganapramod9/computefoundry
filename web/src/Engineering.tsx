@@ -1,3 +1,4 @@
+import { Handover } from "./Handover";
 import { useState } from "react";
 import { Design, num } from "./model";
 import { stringify } from "yaml";
@@ -19,6 +20,26 @@ export function Engineering({
   const [task, setTask] = useState(s?.tasks[0].task ?? "");
   return (
     <div className="engineering">
+      {d.commissioning && (
+        <Handover
+          report={d.commissioning}
+          replay={(reserve_kw, acceptance_days) =>
+            apply(
+              stringify(
+                {
+                  ...input,
+                  commissioning: {
+                    ...(input.commissioning as object),
+                    reserve_kw,
+                    acceptance_days,
+                  },
+                },
+                { version: "1.1" },
+              ),
+            )
+          }
+        />
+      )}
       <p>
         {d.id} · {num(d.it_kw)} kW IT · {num(n.rails)}{" "}
         {n.rails === 1 ? "rail" : "rails"} · {num(n.downlinks)} downlinks ·{" "}
@@ -61,7 +82,8 @@ export function Engineering({
       {s && plan && (
         <>
           <h3>
-            Ready {s.ready} · {s.days} days · {s.slack_days} days to deadline
+            {d.commissioning ? "Construction complete" : "Ready"} {s.ready} ·{" "}
+            {s.days} days · {s.slack_days} days to deadline
           </h3>
           <p>
             Calendar days from {s.tasks[0].start} · finish dates exclusive ·{" "}

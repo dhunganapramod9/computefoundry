@@ -87,7 +87,28 @@ def export(c: Config, result: dict, d: dict, scene: dict, fmt: str) -> bytes:
         + result["model"],
         new_x="LMARGIN",
     )
+    if "commissioning" in d:
+        handover = d["commissioning"]
+        pdf.set_font("Helvetica", "B", 13)
+        pdf.cell(
+            0, 10, "Commissioning / modeled service", new_x="LMARGIN", new_y="NEXT"
+        )
+        pdf.set_font("Courier", size=9)
+        pdf.multi_cell(
+            0,
+            5,
+            f"{handover['required_blocks']} x {handover['block_gpus']} GPUs for {handover['sustain_days']} consecutive days. End exclusive {handover['until']}.\nFinal sizing and phased service are separate checks. See JSON or CSV for all events.",
+            new_x="LMARGIN",
+        )
+        for scenario in handover["scenarios"]:
+            line = f"{scenario['name']} / {scenario['status']} / first {scenario['first'] or '-'} / sustained {scenario['sustained'] or '-'} / block GPU-hours {scenario['block_gpu_hours']}"
+            pdf.multi_cell(
+                0, 5, line.encode("latin1", "replace").decode("latin1"), new_x="LMARGIN"
+            )
+        pdf.ln(4)
     for k, v in rows:
+        if k.startswith("design.commissioning.scenarios.") and ".timeline." in k:
+            continue
         pdf.multi_cell(
             0,
             5,

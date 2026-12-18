@@ -4,7 +4,7 @@ from .config import Config
 from .equipment import SERVERS
 from .support import EVIDENCE
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 
 
 @dataclass(frozen=True)

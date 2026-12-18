@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 import yaml
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, WithJsonSchema
 
+from .commissioning import Commissioning
 from .equipment import SERVERS
 from .powerflow import Feeder
 from .schedule import Plan
@@ -91,12 +92,15 @@ class Config(BaseModel):
     servers_per_rack: int = Field(default=4, ge=1, le=42)
     min_gpu_memory_gb: int = Field(default=0, ge=0, le=100000)
 
+    commissioning: Commissioning | None = None
     feeder: Feeder | None = None
     plan: Plan | None = None
     fabric: Literal["single", "eight_rail"] = "single"
     support: Support | None = None
 
     def model_post_init(self, context: object) -> None:
+        if self.commissioning:
+            self.commissioning.check(self)
         if self.fabric == "eight_rail" and (
             not self.support
             or self.rack_prices_usd.keys()
@@ -130,6 +134,8 @@ class Config(BaseModel):
 
     def digest(self) -> str:
         data = self.model_dump()
+        if not self.commissioning:
+            data.pop("commissioning")
         if not self.feeder:
             data.pop("feeder")
         if not self.plan:

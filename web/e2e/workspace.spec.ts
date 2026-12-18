@@ -148,3 +148,34 @@ test("delivery constraints and fabric degradation", async ({ page }) => {
   await click("Re-optimize");
   await expect(panel).toContainText("deadline_days: short by 1");
 });
+test("phased service and acceptance", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1060 });
+  await page.goto("/");
+  const click = async (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await expect(page.locator(".design")).toHaveCount(4);
+  await click("Projects");
+  await click("phased");
+  await expect(
+    page.getByText("Baseline sustained service · 2027-09-04"),
+  ).toBeVisible();
+  await click("Engineering");
+  const panel = page.locator(".handover");
+  await expect(panel).toContainText("3 blocks · 992 GPUs");
+  await expect(panel).toContainText("Grid short 50.42 kW");
+  await click("Stage leaves");
+  await expect(panel).toContainText("4 blocks · 1,024 GPUs");
+  await expect(panel).toContainText("64 switches");
+  await page.screenshot({ path: "test-results/phased.png" });
+  await page.getByLabel("Inspect date").fill("2027-07-12");
+  await expect(panel).toContainText("32 racks in acceptance");
+  await click("Both changes");
+  await expect(panel).toContainText("4 blocks · 1,024 GPUs");
+  await panel.getByText("Rack milestones").click();
+  await expect(panel).toContainText("2027-08-18");
+  await page.getByLabel("Reserve kW").fill("19");
+  await click("Replay scenarios");
+  await expect(panel.locator("tbody tr").nth(1)).toContainText("2027-09-04");
+  await click("Stage leaves");
+  await expect(panel).toContainText("Grid short 0.78 kW");
+});

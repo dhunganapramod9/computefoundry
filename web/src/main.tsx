@@ -221,6 +221,16 @@ function Inspector({
               />
             </>
           )}
+          {d.commissioning && (
+            <>
+              <h3>Commissioning · Engineering</h3>
+              <p>
+                Baseline sustained service ·{" "}
+                {d.commissioning.scenarios[0].sustained ??
+                  d.commissioning.scenarios[0].status}
+              </p>
+            </>
+          )}
           <h3>Grid allocation</h3>
           <strong>
             {num(d.peak_kw / 1000)}{" "}
@@ -683,9 +693,19 @@ function App() {
                 ))}
                 {d && (
                   <>
+                    {d.commissioning && (
+                      <p>
+                        Final design · {r.status} / Baseline service ·{" "}
+                        {d.commissioning.scenarios[0].status}
+                      </p>
+                    )}
                     <h3>{d.id} · constraint margins</h3>
                     <Rows data={d.margins} />
-                    <h3>Next rack beyond each profile limit</h3>
+                    <h3>
+                      {d.commissioning
+                        ? "Sizing scope"
+                        : "Next rack beyond each profile limit"}
+                    </h3>
                     <Rows data={r.limits} />
                   </>
                 )}

@@ -3,6 +3,7 @@ from math import ceil
 from time import perf_counter
 
 from .catalog import RACKS, SWITCH, UNITS, VERSION, rack_for
+from .commissioning import commission
 from .config import Config
 from .equipment import SERVERS
 from .fabric import network
@@ -89,6 +90,19 @@ def finance(
     )
 
 
+def installed(n: int, halls: int, switches: int, plant: dict) -> dict[str, int]:
+    quantities = {
+        "racks": n,
+        "halls": halls,
+        "switches": switches,
+        "ups": plant["ups"]["count"],
+    }
+    quantities.update(
+        {k + "s": plant[k]["count"] for k in ("transformer", "generator", "cooler")}
+    )
+    return quantities
+
+
 def evaluate(c: Config, profile: str, n: int) -> dict:
     if not 1 <= n <= 2048:
         raise ValueError("Supported range 1–2048 racks")
@@ -161,15 +175,7 @@ def evaluate(c: Config, profile: str, n: int) -> dict:
         )
     timeline = None
     if c.plan:
-        quantities = {
-            "racks": n,
-            "halls": halls,
-            "switches": switches,
-            "ups": plant["ups"]["count"],
-        }
-        quantities.update(
-            {k + "s": plant[k]["count"] for k in ("transformer", "generator", "cooler")}
-        )
+        quantities = installed(n, halls, switches, plant)
         timeline = schedule(c.plan, quantities)
         margins["deadline_days"] = timeline["slack_days"]
     errors = [f"{k}: short by {-v:.6g}" for k, v in margins.items() if v < 0]
@@ -245,6 +251,8 @@ def solve(c: Config, timeout: float | None = None) -> dict:
         r = rack_for(c, key)
         low = ceil(c.target_gpus / r.gpus)
         maximum = 256 // r.servers if c.fabric == "eight_rail" else 2048
+        if c.commissioning:
+            low = maximum = c.commissioning.racks
         if low > maximum:
             rejected.append(
                 dict(
@@ -285,7 +293,9 @@ def solve(c: Config, timeout: float | None = None) -> dict:
                 )
             candidates.append(d)
         else:
-            limits[key] = ["Network port limit"]
+            limits[key] = [
+                "Fixed batch inventory" if c.commissioning else "Network port limit"
+            ]
     # In descending capacity order only the cheapest prior capex at each
     # power level can dominate. Both metrics grow within each profile.
     frontier: list[dict] = []
@@ -335,6 +345,17 @@ def solve(c: Config, timeout: float | None = None) -> dict:
                 "objectives"
             ].append(f"{key} ceiling")
         for d in selected.values():
+            if c.commissioning:
+                quantities = installed(
+                    d["racks"],
+                    d["halls"],
+                    d["network"]["leaves"] + d["network"]["spines"],
+                    d["plant"],
+                )
+                d["commissioning"] = commission(c, d, quantities)
+                d["warnings"].append(
+                    "Fixed inventory. OPTIMAL covers final sizing only. Check commissioning service separately."
+                )
             if (
                 d["peak_kw"] > c.grid_kw
                 or sum(d["costs"].values()) > c.budget_usd

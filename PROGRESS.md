@@ -1,3 +1,13 @@
+# ComputeFoundry · local preview 0.5.0
+
+[Phased commissioning](docs/commissioning.md) tracks batch handover, utility limits and acceptance interruptions. Open Projects → phased → Engineering. The staged fabric advances four-block service by 52 days at zero reserve. A 19 kW reserve erases this advantage.
+
+- 109 Python tests, five Chromium workflows, Ruff checks and formatting, mypy, UI lint, production build and the three-fixture performance harness passed locally.
+- A separate daily calculation matched operational counts across 3,612 synthetic case-days. The isolated wheel generated PDF, CSV and JSON, and the example passed 215 baseline reconciliation checks.
+- No external validation of switching safety, acceptance dates or costs. Vite reported bundle size and directive warnings. Docker and hosted CI were not run for this branch.
+
+----
+
 # ComputeFoundry · local preview 0.4.0
 
 Open Projects → delivery → Engineering. [Reproduction and boundaries](docs/delivery.md) describe peak feeder screening, eight-rail Ethernet and calendar-day scheduling. Existing project inputs keep their prior hashes.

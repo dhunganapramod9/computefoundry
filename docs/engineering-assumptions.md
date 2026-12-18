@@ -1,4 +1,6 @@
-# Engineering assumptions · model 0.4.0
+# Engineering assumptions · model 0.5.0
+
+[Phased commissioning](commissioning.md) fixes inventory and screens service separately from final feasibility.
 
 See [delivery](delivery.md) for optional feeder, eight-rail and schedule constraints. The eight-rail model is bounded by 256 servers and adds one network hall.
 

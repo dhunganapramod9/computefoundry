@@ -23,6 +23,7 @@ export type Scene = {
 };
 type Numbers = Record<string, number>;
 export type Design = {
+  commissioning?: import("./Handover").HandoverReport;
   power_flow: null | {
     iterations: number;
     loss_kw: number;

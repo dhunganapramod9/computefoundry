@@ -21,6 +21,14 @@ npm --prefix web run build
 
 Open http://127.0.0.1:8000. Alternatively use `docker compose up --build`. For live UI development start the API and run `npm --prefix web run dev` in another terminal.
 
+## Test phased service
+
+Open **Projects → phased → Engineering**. Four 256-GPU blocks must be available together for 14 days. Inspect July 14, 2027 and compare **Baseline** with **Stage leaves**. Staging makes the fourth block possible at 1.85 MW in this synthetic study. Enter a 19 kW reserve and replay to see why the result changes.
+
+[Reproduce the experiment and review the benchmark](docs/commissioning.md) or run `.venv/bin/foundry commission examples/phased.yaml`. Final design feasibility and time to sustained service are reported separately.
+
+![Compare the same date under different commissioning policies](docs/phased.png)
+
 ## Check a commissioning date
 
 Open **Projects → delivery**, then **Engineering** in the left toolbar. Inspect feeder voltages and loading, change activity durations and re-optimize. Select **Maximum compute** and **Validate** to see why a 130 A feeder limits the example to 59 racks. Simulate **leaf-01** to see the impact of losing one of eight network links per affected server.

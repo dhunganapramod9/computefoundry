@@ -18,6 +18,96 @@ def dec(x: object) -> Decimal:
     return n
 
 
+def _handover_errors(
+    cfg: dict, d: dict, finishes: dict[str, int], watts: int
+) -> list[str]:
+    """Reconstruct baseline service from the claimed energized counts and dates."""
+    spec = cfg["commissioning"]
+    baseline = d["commissioning"]["scenarios"][0]
+    if baseline["status"] == "UNKNOWN":
+        return ["unresolved baseline"]
+    start = date.fromisoformat(cfg["plan"]["start"])
+
+    def offset(iso: str) -> int:
+        return (date.fromisoformat(iso) - start).days
+
+    end = offset(spec["until"])
+    if not 0 < end <= 3650:
+        raise ValueError("Invalid commissioning horizon")
+    gates = max(
+        finishes[spec[key]] for key in ("power_task", "cooling_task", "fabric_task")
+    )
+    releases = {offset(t["date"]): dec(t["kw"]) for t in spec["grid"]}
+    per = cfg["servers_per_rack"]
+    racks = d["racks"]
+    history: list[int] = []
+    errors = set()
+    for row in baseline["timeline"]:
+        day = offset(row["start"])
+        stop = offset(row["finish"])
+        if not len(history) == day < stop <= end or stop - day != row["days"]:
+            return ["invalid interval coverage"]
+        limit = releases[max(t for t in releases if t <= day)]
+        if dec(row["grid_kw"]) != limit or any(day < t < stop for t in releases):
+            errors.add("grid release")
+        n = row["energized_racks"]
+        tested = 0
+        for batch in spec["batches"]:
+            if finishes[batch["tested"]] > day:
+                break
+            tested += batch["racks"]
+        if not 0 <= n <= tested or (n and day < gates):
+            errors.add("premature energization")
+        nodes = (racks if spec["switch_policy"] == "full" else n) * per
+        switches = 32 + 8 * ((nodes + 31) // 32)
+        online = bool(row["switches"])
+        if online:
+            if row["switches"] != switches or day < gates:
+                errors.add("switch inventory")
+            it = (watts * n * per + 1716 * switches) / Decimal(1000) + dec(
+                cfg["support"]["other_it_kw"]
+            )
+            peak = it * dec(cfg["pue"])
+            if peak + dec(spec["reserve_kw"]) > limit:
+                errors.add("grid capacity")
+        else:
+            if n:
+                errors.add("offline fabric")
+            it = peak = Decimal(0)
+        if abs(dec(row["peak_kw"]) - peak) > Decimal("0.000001") or abs(
+            dec(row["it_kw"]) - it
+        ) > Decimal("0.000001"):
+            errors.add("power balance")
+        history.extend([n] * (stop - day))
+    if len(history) != end:
+        return ["incomplete timeline"]
+    # A rack is accepted iff present today and on every prior test day.
+    test = spec["acceptance_days"]
+    active = [min(history[i - test : i + 1]) if i >= test else 0 for i in range(end)]
+    blocks = [n * per * 8 // spec["block_gpus"] for n in active]
+    for row in baseline["timeline"]:
+        for i in range(offset(row["start"]), offset(row["finish"])):
+            if (row["operational_racks"], row["gpus"], row["blocks"]) != (
+                active[i],
+                active[i] * per * 8,
+                blocks[i],
+            ):
+                errors.add("accepted capacity")
+    if sum(blocks) * 24 * spec["block_gpus"] != baseline["block_gpu_hours"]:
+        errors.add("block GPU-hours")
+    ready = [n >= spec["required_blocks"] for n in blocks]
+    for field, length in [("first", 1), ("sustained", spec["sustain_days"])]:
+        expected = next(
+            (i for i in range(end - length + 1) if all(ready[i : i + length])), None
+        )
+        observed = offset(baseline[field]) if baseline[field] else None
+        if observed != expected:
+            errors.add(field + " date")
+    if baseline["status"] != ("READY" if baseline["sustained"] else "SHORTFALL"):
+        errors.add("service status")
+    return sorted(errors)
+
+
 def reconcile(study: dict) -> dict:
     result = study["result"]
     cfg = result["inputs"]
@@ -128,6 +218,14 @@ def reconcile(study: dict) -> dict:
         exported = {t["task"]: t for t in timeline["tasks"]}
         for name, finish in finishes.items():
             check(name + " finish", exported[name]["finish_day"], finish)
+        if cfg.get("commissioning"):
+            errors = _handover_errors(cfg, d, finishes, watts)
+            check(
+                "baseline commissioning"
+                + (" / " + ", ".join(errors) if errors else ""),
+                len(errors),
+                0,
+            )
     servers = count * watts
     fixed = switches * 1716 + dec(support["other_it_kw"]) * 1000
     it = servers + fixed

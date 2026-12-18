@@ -1,3 +1,9 @@
+# Unreleased · 0.5.0
+
+- Replay dated grid limits and scheduled rack batches for a fixed eight-rail design. Track uninterrupted acceptance and complete GPU blocks.
+- Compare task durations and switch activation policies using the Engineering panel or the commission CLI. Separate service outcomes from final sizing.
+- Add a synthetic daily benchmark, a phased example, baseline export checks and a report summary.
+
 # Unreleased · 0.4.0
 
 - Screen peak IT feeders for voltage, current and losses. Cross-check against a separate Newton solve on the 33-bus case.
